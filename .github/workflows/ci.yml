@@ -62,5 +62,4 @@ jobs:
       # runner cancelar o job por tempo.
       - name: A imagem carrega os componentes vendorados
         run: |
-          docker run --rm --entrypoint ls dftb:ci src/componente_grafico/echarts.min.js
-          docker run --rm --entrypoint python dftb:ci -c "import cenarios_core.mapa_componente as m; assert (m.DIRETORIO / 'deck.min.js').is_file()"
+          docker run --rm --entrypoint python dftb:ci -c "import cenarios_core.mapa_componente as m, cenarios_core.grafico_componente as g; assert (m.DIRETORIO / 'deck.min.js').is_file() and (g.DIRETORIO / 'echarts.min.js').is_file()"
