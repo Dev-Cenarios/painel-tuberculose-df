@@ -158,7 +158,7 @@ def test_trocar_metrica_do_mapa_nao_quebra() -> None:
 
 
 def test_cura_avisa_quantas_ra_ficam_sem_taxa() -> None:
-    """Achado na conferência da tela em 14/set/2026: Fercal, Park Way e outras RA
+    """Achado pelo usuário em 14/set/2026: Fercal, Park Way e outras RA
     pequenas ficam sem cura/abandono todo ano — não é bug, é
     `MINIMO_PARA_PERCENTUAL` (proporção sobre poucos encerramentos não é
     confiável). Sem aviso, "sem dado" branco parece painel quebrado; a
@@ -176,9 +176,10 @@ def test_aba_ranking_existe_e_reage_ao_recorte() -> None:
     visual com o RecifeTB (Evolução / Ranking / Pirâmide, as três abas)."""
     at = AppTest.from_file(APP, default_timeout=TEMPO_LIMITE).run()
     rotulos = [t.label for t in at.tabs]
-    assert rotulos[:3] == ["Evolução temporal", "Ranking", "Pirâmide etária"]
+    # as abas do RecifeTB (dez/2026); a da região só aparece com região
+    assert rotulos[:4] == ["Evolução temporal", "Desfechos", "Ranking", "Pirâmide etária"]
     # As seis abas seguintes são as do Boletim da SES-DF.
-    assert rotulos[3:] == [
+    assert rotulos[4:] == [
         "Incidência", "Diagnóstico e tratamento", "Perfil", "Desfecho",
         "Coinfecção TB-HIV", "Populações vulneráveis",
     ]
@@ -199,6 +200,10 @@ def test_sem_selecao_o_painel_de_detalhe_nao_aparece(app: AppTest) -> None:
 # ---------------------------------------------------------------------------
 
 RA_TESTE = ("RA", "PLANO PILOTO")
+
+
+def _cards(at: AppTest) -> list[str]:
+    return [m.value for m in at.markdown if 'class="kpi-card' in m.value]
 
 
 def _app_com_ra(geo=RA_TESTE, ano: int | None = None, nivel_do_mapa: str | None = None) -> AppTest:
@@ -231,9 +236,9 @@ def test_com_ra_selecionada_o_painel_sobe_sem_aviso() -> None:
 
 def test_com_ra_os_cartoes_mostram_a_regiao_e_nao_o_df() -> None:
     """O subtítulo de cada card diz de onde é o número."""
-    texto = _texto(_app_com_ra())
-    assert f"Plano Piloto • {ANO}" in texto
-    assert f"Distrito Federal • {ANO}" not in texto
+    at = _app_com_ra()
+    assert all("Plano Piloto" in c for c in _cards(at))
+    assert f"Plano Piloto, {ANO}." in _texto(at)
 
 
 def test_com_ra_o_cartao_de_casos_e_o_da_ra_e_nao_o_do_df() -> None:
@@ -249,8 +254,8 @@ def test_com_ra_o_cartao_de_casos_e_o_da_ra_e_nao_o_do_df() -> None:
 
 
 def test_a_trilha_do_cabecalho_nomeia_a_regiao() -> None:
-    texto = _texto(_app_com_ra())
-    assert "Distrito Federal › Plano Piloto" in texto
+    rotulos = [b.label for b in _app_com_ra().button if b.key and b.key.startswith("trilha-")]
+    assert rotulos[0] == "Distrito Federal" and rotulos[-1] == "Plano Piloto"
 
 
 def test_com_ra_o_aviso_diz_o_que_a_regiao_nao_tem() -> None:
@@ -275,7 +280,10 @@ def test_nao_ha_mais_painel_de_detalhe_embaixo_do_mapa() -> None:
 
 
 def test_os_titulos_das_secoes_dizem_a_regiao() -> None:
-    texto = _texto(_app_com_ra())
+    at = _app_com_ra()
+    # com região a aba dela abre na frente; a Evolução é a seguinte
+    at.session_state["abas_graficos"] = "Evolução temporal"
+    texto = _texto(at.run())
     for secao in ("Canal endêmico", "Epicurva por mês", "Tópicos de interesse"):
         assert f"{secao} — Plano Piloto" in texto, secao
 
@@ -286,9 +294,8 @@ def test_a_pilula_devolve_o_painel_inteiro_ao_df() -> None:
     at.button(key="voltar_df").click().run()
     assert not at.exception, [e.value for e in at.exception]
     assert at.session_state["detalhe_geo"] is None
-    texto = _texto(at)
-    assert f"Distrito Federal • {ANO}" in texto
-    assert f"Plano Piloto • {ANO}" not in texto
+    assert f"Distrito Federal, {ANO}." in _texto(at)
+    assert not any("Plano Piloto" in c for c in _cards(at))
 
 
 def test_sem_ra_nao_ha_pilula(app: AppTest) -> None:
@@ -310,7 +317,7 @@ def test_buscar_uma_ra_molda_o_painel() -> None:
     assert not at.exception, [e.value for e in at.exception]
     assert not at.warning, [w.value for w in at.warning]
     assert at.session_state["detalhe_geo"] == RA_TESTE
-    assert f"Plano Piloto • {ANO}" in _texto(at)
+    assert f"Plano Piloto, {ANO}." in _texto(at)
 
 
 def test_por_ra_o_seletor_de_ano_comeca_em_2010() -> None:
@@ -343,7 +350,7 @@ def test_trocar_o_nivel_do_mapa_limpa_a_regiao() -> None:
     at.segmented_control[1].set_value("Região de Saúde").run()
     assert not at.exception, [e.value for e in at.exception]
     assert at.session_state["detalhe_geo"] is None
-    assert f"Distrito Federal • {ANO}" in _texto(at)
+    assert f"Distrito Federal, {ANO}." in _texto(at)
 
 
 def test_selecionar_uma_regiao_de_saude_tambem_molda_o_painel() -> None:
@@ -353,7 +360,7 @@ def test_selecionar_uma_regiao_de_saude_tambem_molda_o_painel() -> None:
     at = _app_com_ra(geo=("REGIAO_SAUDE", chave), nivel_do_mapa="Região de Saúde")
     assert not at.exception, [e.value for e in at.exception]
     assert not at.warning, [w.value for w in at.warning]
-    assert f"{chave} • {ANO}" in _texto(at)
+    assert f"{chave}, {ANO}." in _texto(at)
 
 
 # ---------------------------------------------------------------------------
@@ -419,7 +426,7 @@ def test_um_clique_no_mapa_seleciona_a_regiao_na_mesma_passada() -> None:
     at.run()
     assert not at.exception, [e.value for e in at.exception]
     assert at.session_state["detalhe_geo"] == RA_TESTE
-    assert f"Plano Piloto • {ANO}" in _texto(at)
+    assert f"Plano Piloto, {ANO}." in _texto(at)
 
 
 def test_um_clique_no_ranking_tambem() -> None:
@@ -468,3 +475,40 @@ def test_voltar_ao_df_leva_a_busca_junto() -> None:
     at.button(key="voltar_df").click().run()
     busca = next(s for s in at.selectbox if s.label.startswith("Buscar"))
     assert busca.value is None
+
+
+
+def test_aba_da_regiao_tem_frase_posicao_e_teia() -> None:
+    at = _app_com_ra()
+    assert not at.exception and not at.warning
+    assert [t.label for t in at.tabs][0] == "Região"
+    texto = _texto(at)
+    assert "casos novos de tuberculose em Plano Piloto" in texto
+    assert "maior incidência entre 35 Regiões Administrativas" in texto
+    assert "Os indicadores contra o DF" in texto
+
+
+def test_desfechos_tem_o_caminho_dos_casos_novos() -> None:
+    at = _app_com_ra()
+    at.session_state["abas_graficos"] = "Desfechos"
+    at.run()
+    assert not at.exception and not at.warning
+    assert f"Caminho dos casos novos de {ANO}" in _texto(at)
+
+
+def test_link_guarda_o_estado() -> None:
+    at = AppTest.from_file(APP, default_timeout=TEMPO_LIMITE)
+    at.query_params["ano"] = "2022"
+    at.query_params["metrica"] = "incid"
+    at.query_params["regiao"] = "PLANO PILOTO"
+    at.run()
+    assert not at.exception and not at.warning
+    assert at.session_state["nav"].ano == 2022 and at.session_state["metrica-mapa"] == "incid"
+    assert at.session_state["detalhe_geo"] == RA_TESTE
+
+
+def test_botao_de_tema_e_voo_no_clique() -> None:
+    at = AppTest.from_file(APP, default_timeout=TEMPO_LIMITE).run()
+    assert [h for h in at.get("html") if "tema-alternar" in h.proto.body]
+    mapa = next(c for c in at.get("component_instance") if '"spec"' in c.proto.json_args)
+    assert '\\"clique\\":{' in mapa.proto.json_args

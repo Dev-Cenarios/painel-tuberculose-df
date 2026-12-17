@@ -1,7 +1,7 @@
 cff-version: 1.2.0
 message: "Se usar este painel ou o seu código, cite-o como abaixo."
 type: software
-title: "Painel de Monitoramento da Tuberculose — Distrito Federal"
+title: "Painel de Monitoramento da Tuberculose · Distrito Federal"
 abstract: "Painel de vigilância epidemiológica da tuberculose no Distrito Federal, por Região Administrativa e Região de Saúde, a partir do SINAN e do SIM."
 authors:
   - given-names: Matheus

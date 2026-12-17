@@ -1,7 +1,7 @@
 """Tokens de design.
 
-Extraídos do dashboard em R, com três correções deliberadas (o inventário
-completo fica no repositório do painel nacional):
+Extraídos do dashboard em R, com três correções deliberadas — ver
+docs/inventario-funcionalidades.md:
 
 - alturas fixas viraram mínimos, para não quebrar em telas menores;
 - escala tipográfica explícita, que o original não tinha;
@@ -11,11 +11,8 @@ completo fica no repositório do painel nacional):
 from __future__ import annotations
 
 # --- Superfícies -----------------------------------------------------------
-#: Um raio só para toda superfície. Eram dois — 18px nos cartões de KPI e nos
-#: indicadores de qualidade, 14px no resto —, e lado a lado na mesma tela a
-#: diferença aparecia como descuido, não como hierarquia. Unificados em
-#: O alias `RAIO_CARD` fica porque três regras o citam.
 RAIO_PAINEL = "14px"
+# Um raio só, como no hansepe; o alias fica porque regras o citam.
 RAIO_CARD = RAIO_PAINEL
 RAIO_PILL = "999px"
 
@@ -95,3 +92,5 @@ PAGINA_LADOS_ESTREITO = "16px"
 ALTURA_MIN_MAPA = "520px"
 ALTURA_MIN_PAINEL = "560px"
 
+# --- Gráficos --------------------------------------------------------------
+TOOLTIP_FUNDO = "rgba(17,24,39,.96)"

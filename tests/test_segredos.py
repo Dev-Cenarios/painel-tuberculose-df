@@ -1,11 +1,9 @@
 """Guarda contra credencial versionada.
 
-Mesmo teste do manaustb — existe pelo mesmo quase-acidente (credencial no
-`.env.exemplo`, que é versionado, em vez do `.env`). Único ajuste: o DFTB
-ainda não é um repositório git próprio nesta máquina (a família toda vive
-sob `Painéis_Cenários`, e nem essa raiz tem `.git` hoje) — a varredura por
-`git ls-files` pula em vez de falhar quando não há repositório, para não
-travar a suíte por um `git init` que ainda não aconteceu.
+Mesmo teste do painel de Manaus, que existe pelo mesmo quase-acidente
+(credencial no `.env.exemplo`, que é versionado, em vez do `.env`). Único
+ajuste: a varredura por `git ls-files` pula em vez de falhar quando não há
+repositório git, para a suíte rodar também numa cópia solta do código.
 
 **Achado real ao rodar de verdade pela primeira vez (14/set/2026):** a
 constante abaixo se chamava `CHAVES_SECRETAS`, e "SECRET" é um dos radicais
@@ -25,10 +23,9 @@ import pytest
 
 RAIZ = Path(__file__).resolve().parents[1]
 
-#: Chaves do modelo que precisam ficar vazias. `CENARIOS_HOST` entrou na lista
-#: em out/2026: não é senha, mas é IP de rede interna e não vai para o GitHub.
-#: Porta e nome do banco seguem com valor — sozinhos não dizem onde fica nada.
-CHAVES_SIGILOSAS = ("CENARIOS_HOST", "CENARIOS_USER", "CENARIOS_PASSWORD")
+#: Chaves do modelo que precisam ficar vazias. `CENARIOS_HOST` e as demais têm
+#: valor de propósito — são endereço, não segredo.
+CHAVES_SIGILOSAS = ("CENARIOS_USER", "CENARIOS_PASSWORD")
 
 
 def test_o_modelo_de_env_nao_tem_credencial_preenchida() -> None:

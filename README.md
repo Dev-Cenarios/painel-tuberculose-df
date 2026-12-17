@@ -1,226 +1,234 @@
-# Painel de Monitoramento da Tuberculose — Distrito Federal
+<p align="center">
+  <img src="assets/cenarios_logo.webp" alt="Cenários+" height="72">
+</p>
 
-[![CI](https://github.com/Dev-Cenarios/painel-tuberculose-df/actions/workflows/ci.yml/badge.svg)](https://github.com/Dev-Cenarios/painel-tuberculose-df/actions/workflows/ci.yml)
-![Python 3.13](https://img.shields.io/badge/python-3.13-3776AB?logo=python&logoColor=white)
-![Streamlit](https://img.shields.io/badge/streamlit-1.61-FF4B4B?logo=streamlit&logoColor=white)
-![deck.gl](https://img.shields.io/badge/deck.gl-mapa-1C1C1C)
-![ECharts](https://img.shields.io/badge/ECharts-gráficos-AA344D)
+<h1 align="center">Painel de Monitoramento da Tuberculose · Distrito Federal</h1>
 
-Painel de vigilância epidemiológica da tuberculose no Distrito Federal, com
-mapa por **Região Administrativa** e por **Região de Saúde**, e os números
-contados como no Boletim Epidemiológico da SES-DF.
+<p align="center">
+  Vigilância da tuberculose nas <b>35 Regiões Administrativas</b> e nas <b>7 Regiões de Saúde</b> do DF,<br>
+  com os números contados como no Boletim Epidemiológico da SES-DF.
+</p>
 
-**No ar:** <https://painel.cenarios.unb.br/cenarios/dftb/>
+<p align="center">
+  <a href="https://painel.cenarios.unb.br/cenarios/dftb/"><img src="https://img.shields.io/badge/%E2%96%B6%20Ver%20o%20painel%20no%20ar-0092C3?style=for-the-badge" alt="Ver o painel no ar"></a>
+</p>
 
-![Tela inicial do painel: seis indicadores de 2024, mapa do DF por Região Administrativa e canal endêmico](docs/img/painel.png)
+<p align="center">
+  <img src="https://img.shields.io/badge/eixo-Tuberculose-CA6F43" alt="Eixo Tuberculose">
+  <img src="https://img.shields.io/badge/dados-2010%E2%80%932024-0092C3" alt="Dados de 2010 a 2024">
+  <img src="https://img.shields.io/badge/Python-3.13-0092C3?logo=python&logoColor=white" alt="Python 3.13">
+  <img src="https://img.shields.io/badge/Streamlit-1.61-0092C3?logo=streamlit&logoColor=white" alt="Streamlit 1.61">
+  <img src="https://img.shields.io/badge/entrega-Docker-0092C3?logo=docker&logoColor=white" alt="Entrega em Docker">
+  <a href="https://github.com/Dev-Cenarios/painel-tuberculose-df/actions/workflows/ci.yml"><img src="https://github.com/Dev-Cenarios/painel-tuberculose-df/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+</p>
+
+<p align="center">
+  <a href="https://painel.cenarios.unb.br/cenarios/dftb/"><img src="docs/img/painel.webp" alt="Tela do painel em 2024: seis indicadores, mapa de incidência por Região Administrativa e canal endêmico" width="100%"></a>
+</p>
+
+Este repositório guarda o painel que a equipe do Cenários+ montou para
+acompanhar a tuberculose no Distrito Federal. Ele mostra, para o DF inteiro e
+para cada Região Administrativa e Região de Saúde, quantos casos novos, qual a
+incidência, quantos se curam, quantos abandonam o tratamento, quantos têm
+coinfecção com o HIV e quantos morrem, e como isso se distribui no mapa, no
+tempo, por idade e pelos campos da ficha de notificação. As definições são as
+do Boletim Epidemiológico da Secretaria de Saúde do DF, e o painel é pensado
+para as equipes de vigilância das regiões.
+
+---
+
+## Sobre o Projeto
+
+O Programa Cenários, coordenado pelo Prof. Dr. Walter Massa Ramalho da
+Universidade de Brasília (UnB), é uma iniciativa científica e tecnológica que
+reúne pesquisadores, gestores de saúde e parceiros nacionais e internacionais
+para desenvolver soluções inovadoras no enfrentamento de doenças determinadas
+socialmente. Atualmente, o programa é composto por dois grandes eixos de
+pesquisa:
+
+### 1. Hanseníase – Modelagem de Cenários de Risco
+Cenários Hanseníase tem como objetivo identificar áreas de risco e cadeias
+invisíveis de transmissão da hanseníase no Brasil, com foco especial nas
+regiões metropolitanas de Brasília (DF), Recife (PE), Palmas (TO) e demais
+capitais. A proposta integra inteligência artificial generativa,
+georreferenciamento por setores censitários e rastreamento de contatos. Os
+resultados incluem um dashboard nacional, algoritmos de análise espacial e
+temporal, e relatórios técnicos para subsidiar ações estratégicas do SUS,
+com foco na redução de desigualdades e modernização da vigilância.
+
+### 2. Tuberculose – Cenários de Risco e Determinantes Sociais
+Cenários TB visa apoiar a eliminação da tuberculose como problema de saúde
+pública no Brasil e em países lusófonos africanos e latino-americanos. A
+pesquisa combina modelagem epidemiológica, vinculação de bases de dados
+(linkage) e estratificação de cenários para avaliar a situação dos
+municípios e orientar ações prioritárias. Entre as entregas previstas estão
+toolkits com árvores de decisão e IA, dashboards interativos, matrizes de
+indicadores e metodologias de microplanejamento integradas à atenção
+primária. Também serão promovidas parcerias com municípios e capacitações
+para gestores de saúde.
+
+Este painel, o **painel-tuberculose-df**, é uma das entregas do eixo Tuberculose, com foco no monitoramento da tuberculose por Região Administrativa e Região de Saúde do Distrito Federal.
+
+[Saiba mais sobre o projeto!](https://cenarios.unb.br/tuberculose-cenarios-de-risco-e-determinantes-sociais/)
+
+### Abordagem Comum
+Ambos os projetos compartilham princípios e tecnologias:
+
+* Uso de dados sociais, econômicos e epidemiológicos para subsidiar decisões.
+* Georreferenciamento de casos para detalhamento espacial.
+* Análise temporal para identificar tendências e rupturas.
+* Ferramentas digitais abertas para garantir transparência e replicabilidade.
+* Interação com gestores e oficinas de validação para alinhar resultados às
+  necessidades locais.
+
+Essa atuação integrada fortalece o SUS, promove equidade em saúde e
+posiciona o Brasil na vanguarda da aplicação de ciência de dados e
+inteligência artificial em saúde pública.
+
+---
 
 ## Sumário
 
-- [Visão geral](#visão-geral)
-- [O que o painel mostra](#o-que-o-painel-mostra)
-- [Como os números são calculados](#como-os-números-são-calculados)
-- [Dados](#dados)
-- [Instalação e execução](#instalação-e-execução)
-- [Testes](#testes)
-- [Estrutura do repositório](#estrutura-do-repositório)
-- [Documentação](#documentação)
-- [Família Cenários+](#família-cenários)
-- [Fontes e créditos](#fontes-e-créditos)
-- [Como citar e licença](#como-citar-e-licença)
+1. [Funcionalidades](#1-funcionalidades)
+2. [Estrutura do projeto](#2-estrutura-do-projeto)
+3. [Fonte de dados](#3-fonte-de-dados)
+4. [Tecnologias e pré-requisitos](#4-tecnologias-e-pré-requisitos)
+5. [Instalação](#5-instalação)
+6. [Troubleshooting](#6-troubleshooting)
+7. [Desenvolvedores](#7-desenvolvedores)
 
-## Visão geral
+---
 
-O painel responde, para o DF inteiro ou para cada uma das 35 Regiões
-Administrativas e 7 Regiões de Saúde, às perguntas que a vigilância da
-tuberculose faz primeiro: quantos casos novos, qual a incidência, quantos
-se curam, quantos abandonam o tratamento, quantos têm coinfecção com o HIV e
-quantos morrem — e como isso se distribui no mapa, no tempo, por idade e
-pelos campos da ficha de notificação.
+## 1. Funcionalidades
 
-O que este painel tem de diferente dos outros da família é a **Região
-Administrativa**. O SINAN nacional não diz em que RA mora cada caso. A
-única fonte com essa informação é uma extração nominal do banco do projeto,
-e o painel usa só o resultado dela, já sem nenhum identificador (ver
-[Dados](#dados)).
-
-## O que o painel mostra
-
-| Bloco | Conteúdo |
+| | O que faz |
 |---|---|
-| **Indicadores** | Seis cards do ano e do território selecionados, com a variação contra o ano anterior: casos novos, incidência, cura, abandono, coinfecção TB-HIV e mortalidade. |
-| **Mapa** | Coroplético clicável por Região Administrativa ou por Região de Saúde, colorido por casos, incidência, cura ou abandono, com quebras naturais ou quartis. |
-| **Evolução temporal** | Canal endêmico (ano selecionado sobre a faixa dos anos anteriores), série anual e epicurva mensal. |
-| **Ranking e pirâmide** | As regiões ordenadas pela métrica do mapa, e os casos por sexo e faixa etária. |
-| **Indicadores do Boletim** | Os gráficos do Boletim da SES-DF por Região de Saúde: incidência, teste molecular rápido, tratamento diretamente observado, contatos, perfil, desfecho, HIV e populações vulneráveis. |
-| **Tópicos de interesse** | Distribuição das variáveis da ficha do SINAN (desfecho, forma clínica, HIV, teste rápido, raça/cor, agravos, população em situação de rua…). |
+| **Seis indicadores** | Casos novos, incidência, cura, abandono, coinfecção TB-HIV e mortalidade, com o valor do ano, a variação contra o ano anterior e uma minissérie. |
+| **Frase de leitura rápida** | Uma linha no topo resume o ano do território aberto: casos novos, incidência, comparação com o ano anterior e a cura frente à meta de 85%. |
+| **Mapa por RA ou Região de Saúde** | Quatro métricas (casos, incidência, cura, abandono) e duas escalas de cor (quebras naturais e quartis). Clicar numa região, no ranking ou na busca faz o painel inteiro mostrar só ela. |
+| **Busca e trilha** | Busca por nome da Região Administrativa e a trilha DF › Região de Saúde › RA, que volta um nível com um clique. |
+| **Aba da região** | Com uma região aberta, mostra a posição dela entre as demais, um gráfico de teia contra o DF e a série ao lado da do Distrito Federal. |
+| **Evolução temporal** | Canal endêmico com os cinco anos anteriores e epicurva por mês. |
+| **Desfechos** | Caminho dos casos novos (diagrama de Sankey) e cura por ano com as metas. |
+| **Ranking e pirâmide etária** | Ranking das regiões e a distribuição por sexo e idade. |
+| **Indicadores do Boletim da SES-DF** | Os gráficos do Boletim em seis abas: incidência, diagnóstico e tratamento, perfil, desfecho, coinfecção TB-HIV e populações vulneráveis, com a Região de Saúde selecionada em destaque. |
+| **Tópicos de interesse** | Situação de encerramento, forma clínica, coinfecção HIV, teste molecular rápido, raça/cor, agravos, situação de rua e tratamento diretamente observado. |
+| **Link que guarda a tela** | Ano, métrica e região ficam no endereço: o link copiado abre a mesma visão. |
+| **Tema claro e escuro, e celular** | Claro por padrão, escuro num botão; o layout se ajusta a telas pequenas. |
 
-**Tudo segue o clique.** Clicar numa RA ou numa Região de Saúde, no mapa, no
-ranking ou na busca, molda o painel inteiro a ela: cards, evolução, pirâmide
-e tópicos. Ao entrar numa região, o painel avisa o que muda: a mortalidade
-não existe por RA (o SIM não traz RA), a incidência usa população estimada e
-parte dos tópicos só existe para o DF inteiro.
+---
 
-![Tópicos de interesse: situação de encerramento, forma clínica, coinfecção HIV e teste molecular rápido no DF](docs/img/topicos.png)
+## 2. Estrutura do projeto
 
-## Como os números são calculados
-
-Desde 13/out/2026 o painel conta e calcula como o Boletim "Panorama
-epidemiológico da tuberculose no Distrito Federal" (SES-DF):
-
-| Indicador | Como é contado |
-|---|---|
-| Casos novos | sem reingresso, recidiva, transferência nem mudança de diagnóstico |
-| Incidência (por 100 mil) | casos novos ÷ população do IPEDF |
-| Cura e abandono (%) | na coorte de casos novos pulmonares com confirmação laboratorial |
-| Coinfecção TB-HIV (%) | sobre todos os casos novos |
-| Mortalidade (por 100 mil) | óbitos por tuberculose do SIM ÷ população |
-
-Decisões que valem em todo o painel:
-
-- **Recorte por residência, não por notificação.** Sem esse filtro, 15,8%
-  das linhas eram de gente de outro município que só veio se tratar no DF.
-- **Corte em 2024.** Em 2025, 23,7% dos encerramentos ainda estão como "não
-  informado".
-- **Incidência por RA é aproximada.** Não existe população por RA ano a ano,
-  só a do Censo 2022: o painel aplica a proporção de cada RA no Censo à
-  população anual do DF, e diz isso na tela.
-- **Proporção só com pelo menos cinco encerramentos.** Abaixo disso, cura e
-  abandono ficam em branco — em RA pequena, isso acontece na maioria dos
-  anos, e a legenda explica.
-- **Zero é zero, não "sem dado".** Uma RA sem caso no ano aparece com 0 no
-  mapa, e não em cinza.
-- **RIACHO FUNDO e SCIA**, que vêm sem Região de Saúde na fonte, entram na
-  Região Centro-Sul, conforme o Decreto 37.515/2016 da SES-DF.
-
-Cada uma dessas decisões tem a medição completa, com data, em
-[`tests/paridade/excecoes.md`](tests/paridade/excecoes.md). É também ali que
-está a distância entre o painel e o Boletim.
-
-## Dados
-
-O painel lê duas extrações do SINAN-TB do DF, feitas a partir do banco do
-projeto Cenários+, mais a população do IBGE/IPEDF, os óbitos do SIM e a
-malha das Regiões Administrativas do IPEDF.
-
-| Extração | De onde vem | O que sustenta |
-|---|---|---|
-| `sinan_df` | `silver.tuberculose` (já sem identificador na origem) | as variáveis dos tópicos que só existem para o DF inteiro |
-| `sinan_df_ra` | `dados_geolink."DF_geo_TB"`, com a RA de cada caso | os números da tela, o mapa e o ranking |
-
-- **Nenhum dado nominal entra no projeto.** A segunda fonte é nominal, e o
-  script `scripts/extrair_sinan_df_geolink.py` descarta nome, nome da mãe,
-  CNS, prontuário, endereço e coordenadas antes de gravar qualquer arquivo. A
-  coordenada só é usada, dentro do script, para atribuir a RA quando o rótulo
-  do banco não traz.
-- **Os dados não estão no repositório.** A extração exige acesso ao banco do
-  projeto (VPN e credenciais, que ficam num `.env` fora do git). Quem for
-  rodar o painel pede os arquivos à equipe do Cenários+.
-- O `tests/test_segredos.py` varre o repositório a cada execução atrás de
-  credencial versionada.
-
-Para gerar os dados, com o `.env` preenchido a partir do `.env.exemplo`:
-
-```bash
-python -m scripts.extrair_sinan_df            # KPIs do DF inteiro
-python -m scripts.extrair_populacao_df        # denominador da incidência e da mortalidade
-python -m scripts.extrair_obitos_tb_df        # numerador da mortalidade (SIM)
-python -m scripts.extrair_sinan_df_geolink    # casos com a RA, sem identificador
-python -m scripts.preparar_geometria          # malha das 35 RA e das 7 Regiões de Saúde
-python -m scripts.preparar_microdado          # reparticiona os parquets por ano
+```text
+painel-tuberculose-df/
+├── app.py                  # ponto de entrada: a página do painel
+├── src/
+│   ├── data/               # leitura e cálculo: indicadores, regiões, canal, tópicos
+│   ├── doencas/            # configuração da tuberculose: cores, rótulos, faixas do mapa
+│   ├── theme/              # identidade visual: cartões, faixa do título, tema
+│   ├── grafico_boletim.py  # os gráficos do Boletim da SES-DF
+│   └── estado.py           # navegação DF › Região de Saúde › RA
+├── scripts/                # extração do SINAN, do SIM e da população, e preparo da geometria
+├── tests/                  # testes automatizados, incluindo conferência contra o Boletim
+├── assets/                 # logo, bandeira e imagem de prévia
+├── vendor/                 # cenarios-core, núcleo comum dos painéis (mapa e gráficos)
+├── Dockerfile              # imagem do painel, com os dados dentro
+└── docker-compose.yml      # subir com um comando
 ```
 
-## Instalação e execução
+---
 
-Requisitos: Python 3.13 e os dados (ver acima).
+## 3. Fonte de dados
+
+| Fonte | O que entra | Granularidade |
+|---|---|---|
+| **SINAN** (Sistema de Informação de Agravos de Notificação), georreferenciado | Casos de tuberculose com residência no DF | caso, por RA e Região de Saúde |
+| **SIM** (Sistema de Informações sobre Mortalidade) | Óbitos por tuberculose | DF, ano |
+| **IPEDF** | População por Região Administrativa, a mesma do Boletim da SES-DF | RA, ano |
+| **SES-DF** | Boletim "Panorama epidemiológico da tuberculose no Distrito Federal, 2021 a 2025", usado como referência | DF e região |
+
+- **Período:** 2010 a 2024.
+- **Régua:** as definições são as do Boletim da SES-DF, aplicadas ao microdado; nada é copiado do PDF. As diferenças encontradas e como foram resolvidas estão em [`tests/paridade/excecoes.md`](tests/paridade/excecoes.md).
+- **Privacidade (LGPD):** a imagem não leva dado nominal; o painel lê só o que já foi agregado ou despersonalizado.
+
+---
+
+## 4. Tecnologias e pré-requisitos
+
+| Camada | Tecnologia |
+|---|---|
+| Linguagem | Python 3.13 |
+| Aplicação | Streamlit 1.61 |
+| Dados | DuckDB 1.5 sobre Parquet, pandas 3.0, GeoPandas 1.1 |
+| Mapa e gráficos | deck.gl (pydeck 0.9) e ECharts, via [cenarios-core](vendor/) 0.24 |
+| Entrega | Docker, com `HEALTHCHECK` |
+
+**Para rodar:** Python 3.13 ou Docker, e os dados (ver seção 3).
+Gerar os dados exige acesso ao banco do projeto.
+
+---
+
+## 5. Instalação
+
+### Rodar para desenvolvimento
 
 ```bash
 git clone https://github.com/Dev-Cenarios/painel-tuberculose-df.git
 cd painel-tuberculose-df
-python -m venv .venv && .venv/Scripts/activate        # Linux/macOS: source .venv/bin/activate
+python -m venv .venv
+source .venv/bin/activate        # no Windows: .venv\Scripts\activate
 pip install -r requirements.lock.txt
-streamlit run app.py
+streamlit run app.py             # abre em http://localhost:8501
+pytest                           # testes; os que dependem de dados são pulados sem eles
 ```
 
-O painel abre em <http://localhost:8501>. Para subir como no servidor:
+### Subir com Docker
 
 ```bash
-docker compose up -d --build
+PORTA=8080 BASE_URL_PATH=cenarios/dftb docker compose up -d --build
 ```
 
-## Testes
+Atrás de um proxy, o Streamlit precisa de WebSocket no nginx:
 
-```bash
-pytest                                   # a suíte inteira com os dados
-pytest -rs                               # mostra o motivo de cada teste pulado
-ruff check --select F app.py src tests   # nome indefinido, import quebrado, código morto
+```nginx
+location /cenarios/dftb/ {
+    proxy_pass http://127.0.0.1:8080/cenarios/dftb/;
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection "upgrade";
+    proxy_set_header Host $host;
+    proxy_read_timeout 86400;
+}
 ```
 
-Sem os dados, `pytest` roda só o que não depende deles e diz o que pulou. As
-duas extrações são conferidas **separadamente**: um clone pode ter uma sem a
-outra. É o que o CI faz a cada push, junto com a construção da imagem Docker.
+---
 
-A suíte cobre, entre outras coisas: as fórmulas de cada indicador; a
-atribuição de RA por coordenada; a lista cheia de regiões, com zero onde não
-houve caso; a paridade entre as duas fontes, que precisa bater com o
-registrado em `excecoes.md`; e a tela inteira por `AppTest`.
+## 6. Troubleshooting
 
-## Estrutura do repositório
-
-```
-painel-tuberculose-df/
-├── app.py                        composição da tela
-├── src/
-│   ├── estado.py                 navegação: doença e ano
-│   ├── grafico_componente.py     os gráficos como opções ECharts
-│   ├── grafico_boletim.py        os gráficos do Boletim da SES-DF
-│   ├── componente_grafico/       ECharts vendorado + protocolo do Streamlit
-│   ├── data/                     leitura, indicadores, canal, boletim e a fachada painel.py
-│   ├── doencas/tuberculose.py    o pack da doença
-│   └── theme/                    identidade visual e o mapa do DF
-├── scripts/                      extração, geometria, prévia do link
-├── tests/                        suíte pytest, com tests/paridade/
-├── docs/                         guia de desenvolvimento
-├── vendor/                       o núcleo comum dos painéis (mapa e contenção de falha)
-├── assets/                       bandeira do DF e prévia do link
-├── .github/workflows/ci.yml      CI
-├── Dockerfile · docker-compose.yml
-└── requirements.txt · requirements.lock.txt
-```
-
-## Documentação
-
-| Arquivo | Para quem | O que tem |
+| Sintoma | Causa provável | O que fazer |
 |---|---|---|
-| [`tests/paridade/excecoes.md`](tests/paridade/excecoes.md) | quem compara com outra fonte | cada decisão de dado, com a medição e a data, e a distância ao Boletim |
-| [`docs/desenvolvimento.md`](docs/desenvolvimento.md) | quem mantém o código | comandos, arquitetura e as regras que falham em silêncio |
+| A página abre e fica em branco atrás do proxy | o `location` do nginx não repassa WebSocket | use o bloco da seção 5, com `Upgrade` e `Connection` |
+| Painel abre na raiz, mas não no subcaminho | `BASE_URL_PATH` diferente do caminho do proxy | use o mesmo caminho nos dois, sem barra no começo nem no fim |
+| Algumas notificações não aparecem no mapa | o caso não tem RA identificada | o painel informa quantas ficaram de fora logo abaixo do mapa |
+| Mudou código em `src/` e nada mudou na tela | o Streamlit não recarrega módulos importados | reinicie o `streamlit run` |
 
-## Família Cenários+
+---
 
-| Painel | Repositório |
-|---|---|
-| Tuberculose — Brasil | [painel-tuberculose-brasil](https://github.com/Dev-Cenarios/painel-tuberculose-brasil) |
-| Tuberculose — Pernambuco | [painel-tuberculose-pernambuco](https://github.com/Dev-Cenarios/painel-tuberculose-pernambuco) |
-| Tuberculose — Recife | [painel-tuberculose-recife](https://github.com/Dev-Cenarios/painel-tuberculose-recife) |
-| Tuberculose — Distrito Federal | [painel-tuberculose-df](https://github.com/Dev-Cenarios/painel-tuberculose-df) |
-| Hanseníase — Brasil | [painel-hanseniase-brasil](https://github.com/Dev-Cenarios/painel-hanseniase-brasil) |
-| Hanseníase — Pernambuco | [painel-hanseniase-pernambuco](https://github.com/Dev-Cenarios/painel-hanseniase-pernambuco) |
-| Hanseníase — Distrito Federal | [painel-hanseniase-df](https://github.com/Dev-Cenarios/painel-hanseniase-df) |
+## 7. Desenvolvedores
 
-## Fontes e créditos
+| Nome | Papel | Contato |
+|---|---|---|
+| Matheus Cardoso | desenvolvimento do painel | *a confirmar* |
 
-- **Dados:** SINAN e SIM — Ministério da Saúde; população — IBGE e IPEDF;
-  malha das Regiões Administrativas — IPEDF; setores censitários — Censo
-  2022 (IBGE). Referência externa: Boletim "Panorama epidemiológico da
-  tuberculose no Distrito Federal" (SES-DF). Dados preliminares, sujeitos a
-  alteração: o SINAN é atualizado retroativamente.
-- **Desenvolvimento:** projeto Cenários+ — Universidade de Brasília.
+---
 
-## Como citar e licença
-
-Se usar o painel ou o código num trabalho, use o botão **"Cite this
-repository"** aqui no GitHub, que lê o [`CITATION.cff`](CITATION.cff).
-
-O código é aberto, sob a licença [MIT](LICENSE): pode ser usado, copiado e
-adaptado, desde que o aviso de copyright do Projeto Cenários vá junto. A
-licença vale para o código. Os dados são do Ministério da Saúde, do IBGE, do
-IPEDF e da SES-DF, e seguem as regras de cada fonte.
+<p align="center">
+  <img src="assets/cenarios_logo.webp" alt="Cenários+" height="36"><br>
+  <sub>
+    Programa Cenários · Universidade de Brasília<br>
+    <a href="https://painel.cenarios.unb.br/">Todos os painéis</a> ·
+    <a href="https://cenarios.unb.br/">cenarios.unb.br</a> ·
+    Licença MIT · <a href="CITATION.cff">Como citar</a>
+  </sub>
+</p>

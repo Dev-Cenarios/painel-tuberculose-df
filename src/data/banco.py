@@ -33,11 +33,7 @@ def _carregar_env() -> None:
 
 def configurado() -> bool:
     _carregar_env()
-    return bool(
-        os.environ.get("CENARIOS_HOST")
-        and os.environ.get("CENARIOS_USER")
-        and os.environ.get("CENARIOS_PASSWORD")
-    )
+    return bool(os.environ.get("CENARIOS_USER") and os.environ.get("CENARIOS_PASSWORD"))
 
 
 @contextmanager
@@ -49,11 +45,10 @@ def conectar():
     if not configurado():
         raise RuntimeError(
             "Credenciais ausentes. Copie `.env.exemplo` para `.env` e preencha "
-            "`CENARIOS_HOST`, `CENARIOS_USER` e `CENARIOS_PASSWORD`."
+            "`CENARIOS_USER` e `CENARIOS_PASSWORD`."
         )
 
     conexao = psycopg2.connect(
-        # Sem valor padrão: o endereço do banco é interno e não fica no código.
         host=os.environ["CENARIOS_HOST"],
         port=int(os.environ.get("CENARIOS_PORT", "5432")),
         dbname=os.environ.get("CENARIOS_DB", "cenarios_ai"),

@@ -1,6 +1,6 @@
 # Imagem do painel de tuberculose do Distrito Federal.
 #
-# Autohospedada na VM `wrdocker2`, atrás de nginx — mesmo esquema do
+# Autohospedada no servidor do projeto, atrás de nginx, no mesmo esquema do
 # `tbrecife`/`sinan`: o subcaminho da URL é configurável por
 # `BASE_URL_PATH`, e os dados **entram** na imagem (não é volume montado).
 #
@@ -43,6 +43,12 @@ RUN pip install --no-cache-dir -r requirements.lock.txt
 # vez de gerar em silêncio uma imagem que volta a se anunciar errado.
 COPY scripts/preparar_metatags.py /tmp/
 RUN python /tmp/preparar_metatags.py && rm /tmp/preparar_metatags.py
+# JS de componente com prazo de cache: sem isto cada gráfico baixava o ECharts
+COPY scripts/cache_componentes.py /tmp/
+RUN python /tmp/cache_componentes.py && rm /tmp/cache_componentes.py
+# abre claro mesmo com o sistema escuro; o botão sol/lua troca
+COPY scripts/tema_padrao_claro.py /tmp/
+RUN python /tmp/tema_padrao_claro.py && rm /tmp/tema_padrao_claro.py
 
 # A prévia tem de sair pelo mesmo caminho do painel, então vai para o estático
 # do Streamlit: é de lá que o servidor serve tudo sob `/cenarios/dftb/`.

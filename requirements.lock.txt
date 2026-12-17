@@ -42,5 +42,5 @@ urllib3==2.8.0
 uvicorn==0.53.0
 watchdog==6.0.0
 websockets==16.1.1
-# Núcleo comum dos painéis, versão fixa. O wheel vem pronto em vendor/.
-./vendor/cenarios_core-0.5.0-py3-none-any.whl
+# Núcleo comum dos painéis, versão fixa (ver o README do cenarios-core).
+./vendor/cenarios_core-0.24.0-py3-none-any.whl

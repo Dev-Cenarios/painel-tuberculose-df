@@ -130,9 +130,7 @@ def test_os_componentes_estao_no_contexto() -> None:
     gráficos, e o `COPY src/` não reclamaria."""
     for nome in (
         # O do mapa vem dentro do wheel do cenarios-core, em `vendor/`.
-        "vendor/cenarios_core-0.5.0-py3-none-any.whl",
-        "src/componente_grafico/grafico.js", "src/componente_grafico/echarts.min.js",
-        "src/componente_grafico/index.html",
+        "vendor/cenarios_core-0.24.0-py3-none-any.whl",
     ):
         assert (RAIZ / nome).is_file(), nome
         assert not barrado(nome), f"{nome} barrado pelo .dockerignore"

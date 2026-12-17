@@ -39,6 +39,8 @@ tests/
 scripts/
 # Única exceção: o `Dockerfile` roda este script no build (metatags).
 !scripts/preparar_metatags.py
+!scripts/cache_componentes.py
+!scripts/tema_padrao_claro.py
 docs/
 *.md
 .env

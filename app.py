@@ -19,16 +19,31 @@ variáveis dos tópicos que a outra não tem.
 
 from __future__ import annotations
 
+from html import escape
+
+import numpy as np
 import pandas as pd
 import streamlit as st
 
-from cenarios_core import mapa, mapa_componente, resiliencia
+from cenarios_core import grafico_componente, mapa, mapa_componente, resiliencia
 
-from src import doencas, grafico_boletim, grafico_componente
+from src import doencas, grafico_boletim
 from src.data import boletim, canal, config, microdado_ra, painel
 from src.estado import Navegacao
 from src.theme import componentes as ui
 from src.theme import mapa as mapa_df
+from src.theme import tema
+
+#: Rodapé do canal endêmico. Fala do DF e do denominador desta extração,
+#: então mora no painel e não no core, de onde vêm os gráficos desde
+#: 14/out/2026.
+AVISO_CANAL = (
+    "A faixa azul é o intervalo interquartil dos {n} anos anteriores "
+    "({anos}): metade dos meses históricos caiu dentro dela. Mês acima do "
+    "topo da faixa está fora do padrão do DF para aquele mês. "
+    "Denominador: população do ano (a do Boletim, projeções do IPEDF) "
+    "aplicada a todo mês dele — não há população mensal na extração do DF."
+)
 
 pack = doencas.carregar()
 
@@ -38,10 +53,16 @@ st.set_page_config(
     initial_sidebar_state="collapsed",
 )
 
-#: Os seis KPIs numa faixa só, como no RecifeTB — quem faz caber em tela
-#: estreita é o CSS compartilhado (`stHorizontalBlock:has(.kpi-card)`,
-#: `flex-wrap` + `min-width: 150px`), não uma segunda linha de `st.columns`.
-POR_LINHA = 6
+#: os seis KPIs do Boletim da SES-DF em 3 + 3, no formato do RecifeTB
+POR_LINHA = 3
+
+#: anos da linhazinha dos cards
+ANOS_SPARK = 8
+
+#: linha do DF ao lado do local, nos gráficos de comparação
+CINZA_REFERENCIA = "#7A8B95"
+AZUL_DF = "#12346B"
+META_CURA = 85
 
 ALTURA_PAINEL = 320
 
@@ -60,8 +81,7 @@ ROTULO_NIVEL_PLURAL = {"RA": "Regiões Administrativas", "REGIAO_SAUDE": "Regiõ
 # ---------------------------------------------------------------------------
 # As funções cacheadas recebem valores primitivos — `geo` é uma tupla
 # `(nível, chave)` ou `None` —, nunca o `Escopo`: objeto mutável como chave de
-# cache é a mesma armadilha documentada no guia de desenvolvimento
-# do painel nacional (`docs/desenvolvimento.md` do sinan).
+# cache é a mesma armadilha documentada no guia de desenvolvimento da família.
 
 
 @st.cache_resource
@@ -203,6 +223,31 @@ nav: Navegacao = st.session_state.nav
 if "detalhe_geo" not in st.session_state:
     st.session_state.detalhe_geo = None
 
+NIVEL_DO_WIDGET = {"RA": "RA", "REGIAO_SAUDE": "Região de Saúde"}
+
+
+def _ler_endereco() -> None:
+    """Abre o painel no que o link diz; o que não reconhece, ignora."""
+    q = st.query_params
+    if (ano := q.get("ano", "")).isdigit() and int(ano) in _anos(None):
+        nav.ano = int(ano)
+        st.session_state["ano"] = int(ano)
+    from src import doencas as _d
+
+    if q.get("metrica") in _d.carregar().METRICAS_MAPA:
+        st.session_state["metrica-mapa"] = q["metrica"]
+    # só mexe no nível se o link disser: sem ele, vale o que já está no estado
+    nivel_q = q.get("nivel") if q.get("nivel") in NIVEL_DO_WIDGET else None
+    if nivel_q:
+        st.session_state["recorte-mapa"] = NIVEL_DO_WIDGET[nivel_q]
+    if (regiao := q.get("regiao")) and regiao in set(_geo(nivel_q or "RA")[_coluna_chave(nivel_q or "RA")]):
+        st.session_state.detalhe_geo = (nivel_q or "RA", regiao)
+
+
+if not st.session_state.get("_endereco_lido"):
+    _ler_endereco()
+    st.session_state["_endereco_lido"] = True
+
 # O nível do mapa vem do **estado do widget**, lido antes de ele ser desenhado:
 # os KPIs ficam acima do controle, e a seleção precisa ser válida para o nível
 # corrente já na primeira linha da página. Trocar RA <-> Região de Saúde
@@ -222,12 +267,17 @@ for _componente, _nonce, _alvo_do_clique in (
     ("mapa", "clique_mapa",
      lambda ev, visto: mapa_componente.alvo_do_clique(ev, visto, mapa_df.CAMPOS_CLIQUE)),
     ("ranking", "clique_ranking", grafico_componente.alvo_do_clique),
+    ("faixa", "clique_faixa", grafico_componente.alvo_do_clique),
 ):
     _alvo, _novo = _alvo_do_clique(
         st.session_state.get(_componente), st.session_state.get(_nonce)
     )
     if _novo:
         st.session_state[_nonce] = _novo
+    if _alvo and _componente == "faixa":
+        # a faixa devolve o nome de exibição; volta pra chave
+        _g = _geo(nivel)
+        _alvo = dict(zip(_g[_coluna_nome(nivel)], _g[_coluna_chave(nivel)], strict=False)).get(_alvo)
     if _alvo:
         st.session_state.detalhe_geo = (nivel, _alvo)
 
@@ -251,8 +301,22 @@ if ano_ok != nav.ano:
     nav.ano = ano_ok
     st.session_state["ano"] = ano_ok
 
+def _endereco() -> dict[str, str]:
+    """O estado da tela no link; o que é padrão fica de fora."""
+    e = {"ano": str(nav.ano), "metrica": st.session_state.get("metrica-mapa") or "casos"}
+    if nivel != "RA":
+        e["nivel"] = nivel
+    if geo:
+        e["regiao"] = geo[1]
+    return e
+
+
+if dict(st.query_params) != _endereco():
+    st.query_params.from_dict(_endereco())
+
 st.markdown(ui.css_base(), unsafe_allow_html=True)
 st.markdown(ui.css_layout(), unsafe_allow_html=True)
+tema.botao_tema()
 st.markdown(
     f"<style>:root{{--intro-accent:{pack.CORES['primary']};}}</style>",
     unsafe_allow_html=True,
@@ -263,25 +327,16 @@ st.markdown(
 # Cabeçalho e KPIs
 # ---------------------------------------------------------------------------
 
+_procedencia = painel.procedencia()
 st.markdown(
     ui.faixa_intro(
         f"Painel de Monitoramento da {pack.TITULO_CURTO} do DF",
-        escopo=nav.trilha(local if geo else None),
+        # o lugar está na trilha logo abaixo; aqui só o ano
+        escopo=f"Ano: {nav.ano}",
         cor=pack.CORES["primary"],
+        procedencia=(_procedencia["dados_ate"], _procedencia["processado_em"]) if _procedencia else None,
+        ajuda_procedencia=_procedencia["ajuda"] if _procedencia else "",
     ),
-    unsafe_allow_html=True,
-)
-
-# "Dados até / Processado em", à direita, sob o cabeçalho. O elemento existe
-# **sempre** — sem o registro vai um vazio —, para a árvore da página não depender
-# de o arquivo existir (posição na árvore é o que o Streamlit usa para identificar).
-_procedencia = painel.procedencia()
-st.markdown(
-    ui.procedencia(
-        _procedencia["dados_ate"], _procedencia["processado_em"], ajuda=_procedencia["ajuda"]
-    )
-    if _procedencia
-    else '<div aria-hidden="true"></div>',
     unsafe_allow_html=True,
 )
 
@@ -315,16 +370,26 @@ def _ajuda_do_card(metrica: str, valor) -> str:
     return " — ".join(p for p in partes if p)
 
 
+def _serie_kpi(metrica: str) -> list | None:
+    """Valores do card nos últimos anos, até o escolhido."""
+    anos_ = [a for a in _anos(geo) if nav.ano - ANOS_SPARK < a <= nav.ano]
+    vals = [getattr(_kpis(a, geo), metrica, None) for a in anos_]
+    return vals if sum(v is not None for v in vals) >= 2 else None
+
+
 def _card(metrica: str, atual, anterior) -> None:
-    """Um card de KPI. Realça a métrica ativa do mapa, como no hansepe."""
+    """Um card de KPI no formato do RecifeTB: valor, fração, variação e linhazinha."""
     valor = getattr(atual, metrica, None)
     antes = getattr(anterior, metrica, None) if anterior else None
     taxa = metrica in pack.TAXAS
-    sub = f"{local} • {nav.ano}"
+    partes = [local] if geo else []
+    if metrica == "mortalidade" and valor is None and geo:
+        partes = [local, "sem dado por região"]
     if fracao := pack.FRACAO_KPI.get(metrica):
         num, den = (getattr(atual, campo, None) for campo in fracao)
         if num is not None and den:
-            sub += f" • {ui.formatar_inteiro(num)} de {ui.formatar_inteiro(den)}"
+            partes.append(f"{ui.formatar_inteiro(num)} de {ui.formatar_inteiro(den)}")
+    sub = " • ".join(partes)
     st.markdown(
         ui.kpi_card(
             pack.rotulo_curto(metrica),
@@ -337,19 +402,97 @@ def _card(metrica: str, atual, anterior) -> None:
             ),
             ajuda=_ajuda_do_card(metrica, valor),
             icone=pack.icone(metrica),
+            serie=_serie_kpi(metrica),
         ),
         unsafe_allow_html=True,
     )
 
 
+def _regiao_de_saude_do_local() -> str | None:
+    if not geo:
+        return None
+    return config.RA_PARA_REGIAO_SAUDE.get(geo[1]) if geo[0] == "RA" else geo[1]
+
+
+def _ir_para(nivel_alvo: str | None, chave: str | None) -> None:
+    """Callback da trilha: roda antes do script, então o nível do widget acompanha."""
+    if nivel_alvo is None:
+        st.session_state.detalhe_geo = None
+        return
+    st.session_state["recorte-mapa"] = NIVEL_DO_WIDGET[nivel_alvo]
+    st.session_state.detalhe_geo = (nivel_alvo, chave)
+
+
+def _trilha() -> None:
+    """Distrito Federal › Região de Saúde › RA: cada elo de cima é um botão.
+
+    Sempre três botões e dois separadores, com ou sem região: a árvore não muda
+    de forma (regra do DF contra piscada). O elo atual é um botão desabilitado
+    com cara de texto; a vaga que sobra fica escondida.
+    """
+    regiao = _regiao_de_saude_do_local()
+    elos: list[tuple[str, object]] = [("Distrito Federal", (None, None))]
+    if regiao:
+        elos.append((regiao.replace("Regiao", "Região"), ("REGIAO_SAUDE", regiao)))
+    if geo and geo[0] == "RA":
+        elos.append((local, None))
+    else:
+        elos[-1] = (elos[-1][0], None)
+    with st.container(horizontal=True, key="trilha", vertical_alignment="center", gap=None):
+        for i in range(3):
+            rotulo, alvo = elos[i] if i < len(elos) else ("\u200b", None)
+            if i:
+                st.markdown('<span class="trilha-sep">›</span>' if i < len(elos) else "", unsafe_allow_html=True)
+            vazio = i >= len(elos)
+            st.button(rotulo, key=f"trilha-vazio-{i}" if vazio else f"trilha-{i}", type="tertiary",
+                      disabled=alvo is None, on_click=_ir_para if alvo else None, args=alvo or ())
+
+
+def _comparado(valor: float, ref: float) -> str:
+    razao = valor / ref
+    ref_txt = ui.formatar_decimal(ref, 1)
+    if razao >= 1.05:
+        return f"{ui.formatar_decimal(razao, 1)}× a do DF ({ref_txt})"
+    if razao <= 0.95:
+        return f"{ui.formatar_inteiro((1 - razao) * 100)}% abaixo da do DF ({ref_txt})"
+    return f"igual à do DF ({ref_txt})"
+
+
+def _manchete(atual, anterior) -> str | None:
+    """A frase do topo: casos, incidência com comparação e cura contra a meta."""
+    casos = getattr(atual, "casos", None)
+    if not casos:
+        return None
+    rotulo = "caso novo" if casos == 1 else "casos novos"
+    texto = f"<b>{escape(local)}, {nav.ano}.</b> {ui.formatar_inteiro(casos)} {rotulo}"
+    if (incid := getattr(atual, "incid", None)) is not None:
+        texto += f", o que dá <b>{ui.formatar_decimal(incid, 1)} por 100 mil hab.</b>"
+        df = _kpis(nav.ano, None)
+        if geo and df.incid:
+            texto += f", {_comparado(incid, df.incid)}"
+        elif anterior is not None and getattr(anterior, "incid", None):
+            texto += f" ({ui.formatar_decimal(anterior.incid, 1)} em {nav.ano - 1})"
+    texto += "."
+    if (cura := getattr(atual, "cura_pct", None)) is not None:
+        lado = "abaixo da" if cura < META_CURA else "dentro da"
+        texto += f" Cura de <b>{ui.formatar_decimal(cura, 1)}%</b>, {lado} meta de {META_CURA}%."
+    return texto
+
+
 with resiliencia.painel("Indicadores"):
     atual = _kpis(nav.ano, geo)
     anterior = _kpis(nav.ano - 1, geo) if nav.ano - 1 in _anos(geo) else None
+    _trilha()
+    # sempre um elemento, com ou sem frase: a árvore não muda de forma
+    manchete = _manchete(atual, anterior)
+    st.markdown(ui.manchete(manchete) if manchete else '<div aria-hidden="true"></div>', unsafe_allow_html=True)
 
     # Chave própria para o CSS mirar **esta** faixa e não qualquer linha que
     # contenha um `.kpi-card` — ver `.st-key-faixa-kpis` em `css_layout`.
-    with st.container(key="faixa-kpis"):
-        for coluna, metrica in zip(st.columns(POR_LINHA), pack.LAYOUT_KPI, strict=True):
+    faixa = st.container(key="faixa-kpis")
+    for inicio in range(0, len(pack.LAYOUT_KPI), POR_LINHA):
+        linha = pack.LAYOUT_KPI[inicio:inicio + POR_LINHA]
+        for coluna, metrica in zip(faixa.columns(len(linha)), linha, strict=True):
             with coluna:
                 _card(metrica, atual, anterior)
 
@@ -389,16 +532,18 @@ with resiliencia.painel("Controles"), st.container(border=True, key="cartao-cont
         st.selectbox("Ano", _anos(geo), key="ano", on_change=_ao_mudar_ano)
 
     with col_metrica:
+        st.session_state.setdefault("metrica-mapa", pack.METRICAS_MAPA[0])
         metrica_mapa = st.segmented_control(
             "Métrica do mapa", pack.METRICAS_MAPA,
-            format_func=pack.rotulo_curto, default=pack.METRICAS_MAPA[0],
+            format_func=pack.rotulo_curto,
             key="metrica-mapa",
             help="Define o que o mapa pinta e o que o ranking ordena.",
         ) or pack.METRICAS_MAPA[0]
 
     with col_recorte:
+        st.session_state.setdefault("recorte-mapa", "RA")
         st.segmented_control(
-            "Nível do mapa", ["RA", "Região de Saúde"], default="RA", key="recorte-mapa",
+            "Nível do mapa", ["RA", "Região de Saúde"], key="recorte-mapa",
             help="Regiões Administrativas, ou agregado por Região de Saúde.",
         )
 
@@ -499,6 +644,8 @@ with esquerda, st.container(border=True, key="cartao-mapa"), resiliencia.painel(
             altura=mapa_df.ALTURA, largura=mapa_df.LARGURA, geometrias=_geojson(nivel),
             destacado=selecionado, metodo=classificacao, quantis=mapa_df.QUANTIS,
             foco_vizinhanca=mapa_df.FOCO_VIZINHANCA, foco_minimo=mapa_df.FOCO_MINIMO,
+            # a região clicada acende no mesmo mapa: voa já no clique
+            voo_no_clique=True,
             detalhes=_detalhes_tooltip(valores_ra, metrica_mapa),
             faixa_realcada=st.session_state.get("faixa_realcada"),
             contornos=mapa_df.CONTORNOS,
@@ -585,142 +732,314 @@ def _com_local(titulo: str) -> str:
     return f"{titulo} — {local}" if geo else titulo
 
 
-with direita, st.container(border=True, key="cartao-graficos"):
-    aba_evolucao, aba_ranking, aba_piramide = st.tabs(
-        ["Evolução temporal", "Ranking", "Pirâmide etária"]
+def abas_sob_demanda(rotulos: list[str], chave: str, primeira=None) -> dict:
+    """Abas em que só a aberta roda: o gráfico nasce visível e anima a entrada."""
+    if primeira and st.session_state.get(f"_{chave}_de") != primeira:
+        st.session_state[chave] = rotulos[0]
+        st.session_state[f"_{chave}_de"] = primeira
+    if not primeira:
+        st.session_state.pop(f"_{chave}_de", None)
+    if st.session_state.get(chave) not in rotulos:
+        st.session_state[chave] = rotulos[0]
+    return dict(zip(rotulos, st.tabs(rotulos, key=chave, on_change="rerun"), strict=True))
+
+
+#: grupos do Sankey a partir da situação de encerramento do SINAN (sem acento na fonte)
+GRUPOS_DESFECHO = {
+    "Cura": ("Cura",),
+    "Abandono": ("Abandono", "Abandono primario", "Abandono primário"),
+    "Óbito por TB": ("Obito por TB", "Óbito por TB"),
+    "Óbito por outras causas": ("Obito por outras causas", "Óbito por outras causas"),
+    "Transferência": ("Transferencia", "Transferência"),
+    "TB-DR, falência e mudança de esquema": ("TB-DR", "Falencia", "Falência", "Mudanca de esquema",
+                                             "Mudança de esquema"),
+}
+CORES_DESFECHO = {
+    "Cura": "#16A34A", "Abandono": "#C2410C", "Óbito por TB": "#7F1D1D",
+    "Óbito por outras causas": "#9CA3AF", "Transferência": "#0E7490",
+    "TB-DR, falência e mudança de esquema": "#7C3AED", "Sem encerramento": "#D5DADF",
+}
+
+
+def _desfechos_de(geo_):
+    """Casos novos do ano por desfecho agrupado; o que sobra é sem encerramento."""
+    enc = _composicao(nav.ano, "situacao_encerramento", geo_)
+    contagem = dict(zip(enc["categoria"], enc["n"])) if not enc.empty else {}
+    partes = {g: float(sum(contagem.get(c, 0) for c in cats)) for g, cats in GRUPOS_DESFECHO.items()}
+    casos = float(getattr(_kpis(nav.ano, geo_), "casos", 0) or 0)
+    partes["Sem encerramento"] = max(casos - sum(partes.values()), 0.0)
+    return pd.Series(partes)
+
+
+def _serie_metricas(geo_, metricas: tuple[str, ...]) -> pd.DataFrame:
+    """Métricas dos cards por ano, das mesmas contas dos cards."""
+    linhas = []
+    for a in _anos(geo_):
+        k = _kpis(a, geo_)
+        linhas.append({"ano": a, **{m: getattr(k, m, None) for m in metricas}})
+    return pd.DataFrame(linhas)
+
+
+def _retrato() -> None:
+    """Aba da região: a frase, a posição entre as pares, a teia e a linha do tempo."""
+    k, df = atual, _kpis(nav.ano, None)
+    casos = int(getattr(k, "casos", 0) or 0)
+    razao, apoio = 1.0, None
+    if k.incid is not None and df.incid:
+        razao = k.incid / df.incid
+        apoio = f"Incidência de {ui.formatar_decimal(k.incid, 1)} por 100 mil — {_comparado(k.incid, df.incid)}."
+    rotulo_casos = "caso novo" if casos == 1 else "casos novos"
+    st.markdown(ui.frase(ui.formatar_inteiro(casos), f"{rotulo_casos} de tuberculose em {local} em {nav.ano}.",
+                         apoio, pack.cor("incid") if razao >= 1.05 else AZUL_DF), unsafe_allow_html=True)
+
+    if not valores_ra.empty:
+        nomes_ = dict(zip(_geo(nivel)[_coluna_chave(nivel)], _geo(nivel)[_coluna_nome(nivel)], strict=False))
+        incid = valores_ra.set_index("chave")["incid"].dropna()
+        limpa = incid
+        pos = int((limpa > limpa[selecionado]).sum()) + 1 if selecionado in limpa.index else None
+        if pos is not None:
+            st.markdown(ui.titulo_painel(
+                f"{pos}ª maior incidência entre {len(limpa)} {ROTULO_NIVEL_PLURAL[nivel]}",
+                ajuda="Cada ponto é uma região. Incidência aproximada: população da região estimada pela "
+                      "proporção do Censo 2022 aplicada à do DF.",
+            ), unsafe_allow_html=True)
+            # o clique é lido no topo do script, como o do mapa: uma passada só
+            grafico_componente.desenhar(
+                grafico_componente.faixa(
+                    limpa.rename(index=nomes_), destaque=nomes_.get(selecionado, selecionado),
+                    rotulo=pack.rotulo("incid"), cor=pack.cor("incid"), casas=1,
+                    maximo=float(np.ceil(limpa.max() / 10) * 10),
+                    texto_destaque=f"{pos}º de {len(limpa)}", referencia=("DF", float(df.incid)),
+                ),
+                altura=170, key="faixa",
+            )
+            st.caption("Clique em outro ponto para trocar de região.")
+
+    st.markdown(ui.titulo_painel(
+        "Os indicadores contra o DF",
+        ajuda="Cada eixo vai até um teto comum à região e ao DF. Leitura de formato: o valor exato está "
+              "nos cards. Abandono e coinfecção são melhores quanto menores.",
+    ), unsafe_allow_html=True)
+    eixos, do_local, do_df = [], [], []
+    for m in ("incid", "cura_pct", "abandono_pct", "hiv_pos_pct"):
+        a, b = getattr(k, m, None), getattr(df, m, None)
+        topo = 100.0 if m == "cura_pct" else float(np.ceil(max(a or 0, b or 0, 1) * 1.25 / 10) * 10)
+        eixos.append((pack.rotulo_curto(m), topo))
+        do_local.append(min(a or 0.0, topo))
+        do_df.append(min(b or 0.0, topo))
+    grafico_componente.desenhar(
+        grafico_componente.teia(eixos, [(local, do_local, pack.cor("incid")),
+                                        ("Distrito Federal", do_df, CINZA_REFERENCIA)]),
+        altura=330, key="teia",
     )
 
-    with aba_evolucao, resiliencia.painel("Evolução temporal"):
-        horizonte = st.radio(
-            "Horizonte", ["Meses do ano", "Todos os anos"],
-            horizontal=True, label_visibility="collapsed", key="horizonte-evolucao",
-        )
+    juntas = _serie_metricas(geo, ("incid",)).merge(
+        _serie_metricas(None, ("incid",)).rename(columns={"incid": "df"}), on="ano", how="left")
+    st.markdown(ui.titulo_painel(
+        f"Como chegou aqui: {local} e o DF",
+        ajuda="Incidência por ano (casos novos por 100 mil). Região pequena oscila muito: olhe a direção.",
+    ), unsafe_allow_html=True)
+    grafico_componente.desenhar(
+        grafico_componente.linhas_anuais(juntas, series={"incid": (local, pack.cor("incid")),
+                                                         "df": ("Distrito Federal", CINZA_REFERENCIA)},
+                                         rotulo=pack.rotulo("incid"), ano=nav.ano),
+        altura=230, key="linha-retrato",
+    )
 
-        if horizonte == "Meses do ano":
-            canal_atual = _canal(nav.ano, geo)
-            figura = grafico_componente.canal_endemico(
-                canal_atual, rotulo=pack.rotulo("incid"), cor=pack.cor("incid"),
+
+def _aba_desfechos() -> None:
+    """Como terminou o tratamento: região contra o DF, o Sankey e cura/abandono por ano."""
+    st.caption(f"ⓘ Situação de encerramento de todos os casos novos de {nav.ano}. Os cards de cura e "
+               "abandono usam a coorte do Boletim (pulmonares com confirmação laboratorial).")
+    if geo:
+        linhas = []
+        for nome_linha, g in ((local, geo), ("Distrito Federal", None)):
+            partes = _desfechos_de(g)
+            base = partes.sum() or 1.0
+            linhas.append({"nome": nome_linha, **(partes / base * 100).to_dict()})
+        st.markdown(ui.titulo_painel(f"Como terminou o tratamento: {local} e o DF"), unsafe_allow_html=True)
+        grafico_componente.desenhar(
+            grafico_componente.barras_por_grupo(pd.DataFrame(linhas),
+                                                partes={c: (c, cor) for c, cor in CORES_DESFECHO.items()},
+                                                rotulo="% dos casos novos", casas=1, sufixo="%", largura_rotulo=130),
+            altura=230, key="desfecho-local",
+        )
+    desf = _desfechos_de(geo)
+    desf = desf[desf > 0]
+    st.markdown(ui.titulo_painel(
+        f"Caminho dos casos novos de {nav.ano}",
+        ajuda="Para onde foram os casos novos do ano: cada fita é um desfecho, com o N. Casos que ainda não "
+              "encerraram ficam em 'Sem encerramento'.",
+    ), unsafe_allow_html=True)
+    coorte = f"Coorte de {nav.ano}"
+    fluxos = pd.DataFrame({"origem": coorte, "destino": desf.index, "valor": desf.to_numpy()})
+    grafico_componente.desenhar(
+        grafico_componente.sankey(fluxos, cores={coorte: pack.cor("casos"), **CORES_DESFECHO},
+                                  lados=(local, "desfecho"), rotulo="casos", margens=(110, 190)),
+        altura=340, key="sankey",
+    )
+    st.markdown(ui.titulo_painel(
+        "Cura e abandono por ano",
+        ajuda="Na coorte do Boletim da SES-DF (casos novos pulmonares com confirmação laboratorial). Metas do "
+              "Ministério da Saúde: cura de 85% ou mais, abandono de 5% ou menos.",
+    ), unsafe_allow_html=True)
+    grafico_componente.desenhar(
+        grafico_componente.linhas_anuais(
+            _serie_metricas(geo, ("cura_pct", "abandono_pct")),
+            series={"cura_pct": ("Cura", pack.cor("cura_pct")), "abandono_pct": ("Abandono", pack.cor("abandono_pct"))},
+            rotulo="% da coorte", ano=nav.ano, maximo=100,
+            referencias=[("Meta de cura 85%", 85.0), ("Meta de abandono 5%", 5.0)],
+        ),
+        altura=280, key="linha-desfechos",
+    )
+
+
+with direita, st.container(border=True, key="cartao-graficos"):
+    aba_local = "Região" if geo else None
+    rotulos_abas = [*([aba_local] if aba_local else []), "Evolução temporal", "Desfechos", "Ranking", "Pirâmide etária"]
+    paineis = abas_sob_demanda(rotulos_abas, "abas_graficos", primeira=selecionado)
+    if aba_local and paineis[aba_local].open is not False:
+        with paineis[aba_local], resiliencia.painel("Região"):
+            _retrato()
+    if paineis["Desfechos"].open is not False:
+        with paineis["Desfechos"], resiliencia.painel("Desfechos"):
+            _aba_desfechos()
+
+    if paineis["Evolução temporal"].open is not False:
+        with paineis["Evolução temporal"], resiliencia.painel("Evolução temporal"):
+            horizonte = st.radio(
+                "Horizonte", ["Meses do ano", "Todos os anos"],
+                horizontal=True, label_visibility="collapsed", key="horizonte-evolucao",
             )
-            titulo_serie = "Canal endêmico"
-            rodape = ""
-            if canal_atual.anos:
-                fora = canal.meses_fora_da_faixa(canal_atual)
-                acima = int((fora["posicao"] == "acima").sum())
-                rodape = grafico_componente.AVISO_CANAL.format(
-                    n=len(canal_atual.anos),
-                    anos=", ".join(str(a) for a in canal_atual.anos),
+
+            if horizonte == "Meses do ano":
+                canal_atual = _canal(nav.ano, geo)
+                figura = grafico_componente.canal_endemico(
+                    canal_atual, rotulo=pack.rotulo("incid"), cor=pack.cor("incid"),
+                    anos_agrupados=True,
                 )
-                if geo is not None:
-                    rodape += (
-                        " Na região, a população é estimada pela proporção do Censo "
-                        "2022 e, com poucos casos por mês, a faixa oscila muito — leia "
-                        "como tendência, não como limite."
+                titulo_serie = "Canal endêmico"
+                rodape = ""
+                if canal_atual.anos:
+                    fora = canal.meses_fora_da_faixa(canal_atual)
+                    acima = int((fora["posicao"] == "acima").sum())
+                    rodape = AVISO_CANAL.format(
+                        n=len(canal_atual.anos),
+                        anos=", ".join(str(a) for a in canal_atual.anos),
                     )
-                if acima:
-                    rodape += f" Em {nav.ano}, **{acima} de 12 meses** ficaram acima do topo da faixa."
+                    if geo is not None:
+                        rodape += (
+                            " Na região, a população é estimada pela proporção do Censo "
+                            "2022 e, com poucos casos por mês, a faixa oscila muito — leia "
+                            "como tendência, não como limite."
+                        )
+                    if acima:
+                        rodape += f" Em {nav.ano}, **{acima} de 12 meses** ficaram acima do topo da faixa."
+                else:
+                    rodape = (
+                        "Sem anos anteriores com população extraída para formar a "
+                        "faixa — `pop_ibge` só cobre 2010 em diante."
+                    )
             else:
-                rodape = (
-                    "Sem anos anteriores com população extraída para formar a "
-                    "faixa — `pop_ibge` só cobre 2010 em diante."
+                serie_hist = _serie_anual(geo)
+                figura = grafico_componente.evolucao_anual(
+                    serie_hist, rotulo="Casos novos", cor=pack.cor("casos"), ano=nav.ano,
                 )
-        else:
-            serie_hist = _serie_anual(geo)
-            figura = grafico_componente.evolucao_anual(
-                serie_hist, rotulo="Casos novos", cor=pack.cor("casos"), ano=nav.ano,
+                titulo_serie = "Casos novos por ano"
+                rodape = (
+                    "2025 fica fora da série: a notificação está completa, mas a "
+                    "situação de encerramento ainda não fechou naquele ano."
+                )
+
+            st.markdown(
+                ui.titulo_painel(
+                    _com_local(titulo_serie), ajuda=rodape if horizonte == "Meses do ano" else ""
+                ),
+                unsafe_allow_html=True,
             )
-            titulo_serie = "Casos novos por ano"
-            rodape = (
-                "2025 fica fora da série: a notificação está completa, mas a "
-                "situação de encerramento ainda não fechou naquele ano."
-            )
+            # Mesma `key` para o canal e a série anual: a instância do gráfico
+            # fica viva ao trocar o horizonte, e o ECharts anima a passagem de um
+            # para o outro em vez de redesenhar.
+            grafico_componente.desenhar(figura, altura=ALTURA_PAINEL - 90, key="evolucao")
+            if horizonte == "Todos os anos":
+                st.caption(rodape)
 
-        st.markdown(
-            ui.titulo_painel(
-                _com_local(titulo_serie), ajuda=rodape if horizonte == "Meses do ano" else ""
-            ),
-            unsafe_allow_html=True,
-        )
-        # Mesma `key` para o canal e a série anual: a instância do gráfico
-        # fica viva ao trocar o horizonte, e o ECharts anima a passagem de um
-        # para o outro em vez de redesenhar.
-        grafico_componente.desenhar(figura, altura=ALTURA_PAINEL - 90, key="evolucao")
-        if horizonte == "Todos os anos":
-            st.caption(rodape)
-
-        # A epicurva fica sempre embaixo, como no RecifeTB: o canal dobra o
-        # tempo em doze meses e pergunta se o mês fugiu do padrão daquele
-        # mês; a epicurva estica o tempo numa linha só e pergunta para onde
-        # a doença vem indo.
-        st.markdown(ui.titulo_painel(_com_local("Epicurva por mês")), unsafe_allow_html=True)
-        grafico_componente.desenhar(
-            grafico_componente.epicurva(
-                _epicurva(nav.ano, geo), rotulo="Casos novos", cor=pack.cor("casos"),
-                ano_em_foco=nav.ano,
-            ),
-            altura=220, key="epicurva",
-        )
-
-    with aba_ranking, resiliencia.painel("Ranking"):
-        if valores_ra.empty:
-            st.markdown(ui.painel_vazio("Ranking", "Sem dado para este recorte."), unsafe_allow_html=True)
-        else:
-            # `dict.fromkeys` deduplica: no nível Região de Saúde, chave e
-            # nome são a mesma coluna (`regiao_saude`), e selecioná-la duas
-            # vezes faria o rename colapsar as duas em "nome" só, sem
-            # sobrar "chave" — mesmo bug já corrigido em `mapa.deck()`.
-            coluna_chave, coluna_nome = _coluna_chave(nivel), _coluna_nome(nivel)
-            colunas_geo = list(dict.fromkeys([coluna_chave, coluna_nome]))
-            geo_nomes = _geo(nivel)[colunas_geo].rename(columns={coluna_chave: "chave"})
-            if coluna_chave == coluna_nome:
-                # Região de Saúde: chave e nome são a mesma coluna — o nome
-                # de exibição é a própria chave, sem coluna extra a juntar.
-                geo_nomes["nome"] = geo_nomes["chave"]
-            else:
-                geo_nomes = geo_nomes.rename(columns={coluna_nome: "nome"})
-
-            tabela = valores_ra.merge(geo_nomes, on="chave", how="left")
-            tabela = tabela[["chave", "nome", metrica_mapa]].rename(columns={metrica_mapa: "valor"})
-            tabela = tabela.dropna(subset=["valor"]).sort_values("valor", ascending=False)
-
-            maximo = len(tabela)
-            top_n = (
-                st.slider("Quantos exibir", 5, maximo, min(15, maximo), step=5,
-                          key=f"top_n_{nivel}")
-                if maximo > 5
-                else maximo
-            )
-
-            exibidas = tabela.head(top_n)
+            # A epicurva fica sempre embaixo, como no RecifeTB: o canal dobra o
+            # tempo em doze meses e pergunta se o mês fugiu do padrão daquele
+            # mês; a epicurva estica o tempo numa linha só e pergunta para onde
+            # a doença vem indo.
+            st.markdown(ui.titulo_painel(_com_local("Epicurva por mês")), unsafe_allow_html=True)
             grafico_componente.desenhar(
-                grafico_componente.ranking(
-                    exibidas, rotulo=pack.rotulo_curto(metrica_mapa),
-                    cor=pack.cor(metrica_mapa), escala=escala_mapa,
-                    selecionado=selecionado,
-                    casas=0 if metrica_mapa == "casos" else 1,
+                grafico_componente.epicurva(
+                    _epicurva(nav.ano, geo), rotulo="Casos novos", cor=pack.cor("casos"),
+                    ano_em_foco=nav.ano, area=True,
                 ),
-                altura=max(
-                    ALTURA_PAINEL, grafico_componente.ALTURA_MIN_RANKING,
-                    grafico_componente.ALTURA_BARRA_RANKING * len(exibidas)
-                    + grafico_componente.ALTURA_EIXO_RANKING,
-                ),
-                key="ranking",
+                altura=220, key="epicurva",
             )
-            # O clique na barra é tratado no início do script
-            # (`st.session_state["ranking"]`).
 
-    with aba_piramide, resiliencia.painel("Pirâmide etária"):
-        dados_pir = _piramide(nav.ano, geo)
-        st.markdown(ui.titulo_painel(_com_local("Casos por sexo e faixa etária")), unsafe_allow_html=True)
-        st.caption(
-            "Sem taxa por 100 mil: a extração não traz população do DF por "
-            "faixa etária."
-        )
-        faixas_pir = dados_pir["faixa_etaria"].nunique() if not dados_pir.empty else 0
-        grafico_componente.desenhar(
-            grafico_componente.piramide(dados_pir, rotulo="Casos"),
-            altura=max(ALTURA_PAINEL - 60, 280, 30 * faixas_pir),
-            key="piramide",
-        )
+    if paineis["Ranking"].open is not False:
+        with paineis["Ranking"], resiliencia.painel("Ranking"):
+            if valores_ra.empty:
+                st.markdown(ui.painel_vazio("Ranking", "Sem dado para este recorte."), unsafe_allow_html=True)
+            else:
+                # `dict.fromkeys` deduplica: no nível Região de Saúde, chave e
+                # nome são a mesma coluna (`regiao_saude`), e selecioná-la duas
+                # vezes faria o rename colapsar as duas em "nome" só, sem
+                # sobrar "chave" — mesmo bug já corrigido em `mapa.deck()`.
+                coluna_chave, coluna_nome = _coluna_chave(nivel), _coluna_nome(nivel)
+                colunas_geo = list(dict.fromkeys([coluna_chave, coluna_nome]))
+                geo_nomes = _geo(nivel)[colunas_geo].rename(columns={coluna_chave: "chave"})
+                if coluna_chave == coluna_nome:
+                    # Região de Saúde: chave e nome são a mesma coluna — o nome
+                    # de exibição é a própria chave, sem coluna extra a juntar.
+                    geo_nomes["nome"] = geo_nomes["chave"]
+                else:
+                    geo_nomes = geo_nomes.rename(columns={coluna_nome: "nome"})
+
+                tabela = valores_ra.merge(geo_nomes, on="chave", how="left")
+                tabela = tabela[["chave", "nome", metrica_mapa]].rename(columns={metrica_mapa: "valor"})
+                tabela = tabela.dropna(subset=["valor"]).sort_values("valor", ascending=False)
+
+                maximo = len(tabela)
+                top_n = (
+                    st.slider("Quantos exibir", 5, maximo, min(15, maximo), step=5,
+                              key=f"top_n_{nivel}")
+                    if maximo > 5
+                    else maximo
+                )
+
+                exibidas = tabela.head(top_n)
+                grafico_componente.desenhar(
+                    grafico_componente.ranking(
+                        exibidas, rotulo=pack.rotulo_curto(metrica_mapa),
+                        cor=pack.cor(metrica_mapa), escala=escala_mapa,
+                        selecionado=selecionado,
+                        casas=0 if metrica_mapa == "casos" else 1,
+                    ),
+                    altura=max(
+                        ALTURA_PAINEL, grafico_componente.ALTURA_MIN_RANKING,
+                        grafico_componente.ALTURA_BARRA_RANKING * len(exibidas)
+                        + grafico_componente.ALTURA_EIXO_RANKING,
+                    ),
+                    key="ranking",
+                )
+                # O clique na barra é tratado no início do script
+                # (`st.session_state["ranking"]`).
+
+    if paineis["Pirâmide etária"].open is not False:
+        with paineis["Pirâmide etária"], resiliencia.painel("Pirâmide etária"):
+            dados_pir = _piramide(nav.ano, geo)
+            st.markdown(ui.titulo_painel(_com_local("Casos por sexo e faixa etária")), unsafe_allow_html=True)
+            st.caption(
+                "Sem taxa por 100 mil: a extração não traz população do DF por "
+                "faixa etária."
+            )
+            faixas_pir = dados_pir["faixa_etaria"].nunique() if not dados_pir.empty else 0
+            grafico_componente.desenhar(
+                grafico_componente.piramide(dados_pir, rotulo="Casos"),
+                altura=max(ALTURA_PAINEL - 60, 280, 30 * faixas_pir),
+                key="piramide",
+            )
 
 
 # ---------------------------------------------------------------------------
@@ -779,185 +1098,189 @@ with resiliencia.painel("Indicadores do Boletim"), st.container(
         else "Selecione uma região no mapa: a Região de Saúde dela ganha destaque nas linhas."
     )
 
-    (aba_inc, aba_diag, aba_perfil, aba_desf, aba_hiv, aba_vuln) = st.tabs([
-        "Incidência", "Diagnóstico e tratamento", "Perfil", "Desfecho",
-        "Coinfecção TB-HIV", "Populações vulneráveis",
-    ])
+    bol = abas_sob_demanda(["Incidência", "Diagnóstico e tratamento", "Perfil", "Desfecho",
+                             "Coinfecção TB-HIV", "Populações vulneráveis"], "abas_boletim")
 
-    with aba_inc:
-        _grafico_boletim(
-            "Incidência de TB pulmonar com confirmação laboratorial",
-            "Gráfico 1 do Boletim: casos novos pulmonares com confirmação "
-            "laboratorial (baciloscopia ou cultura positivas, ou TRM-TB detectável) "
-            "por 100 mil habitantes. A população das regiões é estimada pela "
-            "proporção do Censo 2022 sobre a do DF (IPEDF); o Boletim usa projeções "
-            "do IPEDF por região, então as linhas das regiões diferem um pouco.",
-            grafico_boletim.linhas_por_regiao(
-                _boletim("incidencia_pulmonar_lab"), rotulo="Casos por 100 mil hab.",
-                destaque=destaque, regua=_META_INCIDENCIA,
-            ),
-            key="bol-incidencia",
-        )
-
-    with aba_diag:
-        col_trm, col_tdo = st.columns(2, gap="medium")
-        with col_trm:
+    if bol["Incidência"].open is not False:
+        with bol["Incidência"]:
             _grafico_boletim(
-                "Casos pulmonares que fizeram o TRM-TB",
-                "Gráfico 2 do Boletim: proporção de casos novos de tuberculose "
-                "pulmonar que realizaram o teste rápido molecular.",
-                grafico_boletim.empilhado_100(
-                    _boletim("trm_realizado"), x="ano", nome_x="Ano de diagnóstico",
-                    cores={"Realizou": "#3891C0", "Não realizou": "#C0663C", "Ign/Branco": "#C3C7CE"},
-                    valores=True,
-                ),
-                key="bol-trm",
-            )
-        with col_tdo:
-            _grafico_boletim(
-                "Tratamento diretamente observado (TDO)",
-                "Gráfico 3 do Boletim: proporção dos casos novos pulmonares com "
-                "confirmação laboratorial que fizeram o TDO, por Região de Saúde.",
+                "Incidência de TB pulmonar com confirmação laboratorial",
+                "Gráfico 1 do Boletim: casos novos pulmonares com confirmação "
+                "laboratorial (baciloscopia ou cultura positivas, ou TRM-TB detectável) "
+                "por 100 mil habitantes. A população das regiões é estimada pela "
+                "proporção do Censo 2022 sobre a do DF (IPEDF); o Boletim usa projeções "
+                "do IPEDF por região, então as linhas das regiões diferem um pouco.",
                 grafico_boletim.linhas_por_regiao(
-                    _boletim("tdo_por_regiao"), rotulo="% em TDO", maximo=100,
+                    _boletim("incidencia_pulmonar_lab"), rotulo="Casos por 100 mil hab.",
+                    destaque=destaque, regua=_META_INCIDENCIA,
+                ),
+                key="bol-incidencia",
+            )
+
+    if bol["Diagnóstico e tratamento"].open is not False:
+        with bol["Diagnóstico e tratamento"]:
+            col_trm, col_tdo = st.columns(2, gap="medium")
+            with col_trm:
+                _grafico_boletim(
+                    "Casos pulmonares que fizeram o TRM-TB",
+                    "Gráfico 2 do Boletim: proporção de casos novos de tuberculose "
+                    "pulmonar que realizaram o teste rápido molecular.",
+                    grafico_boletim.empilhado_100(
+                        _boletim("trm_realizado"), x="ano", nome_x="Ano de diagnóstico",
+                        cores={"Realizou": "#3891C0", "Não realizou": "#C0663C", "Ign/Branco": "#C3C7CE"},
+                        valores=True,
+                    ),
+                    key="bol-trm",
+                )
+            with col_tdo:
+                _grafico_boletim(
+                    "Tratamento diretamente observado (TDO)",
+                    "Gráfico 3 do Boletim: proporção dos casos novos pulmonares com "
+                    "confirmação laboratorial que fizeram o TDO, por Região de Saúde.",
+                    grafico_boletim.linhas_por_regiao(
+                        _boletim("tdo_por_regiao"), rotulo="% em TDO", maximo=100,
+                        destaque=destaque,
+                    ),
+                    key="bol-tdo",
+                )
+            _grafico_boletim(
+                "Contatos examinados",
+                "Gráfico 6 do Boletim: contatos examinados sobre os identificados, dos "
+                "casos novos pulmonares com confirmação laboratorial. Região com poucos "
+                "casos oscila muito de um ano para o outro.",
+                grafico_boletim.linhas_por_regiao(
+                    _boletim("contatos_examinados"), rotulo="% examinados", maximo=100,
                     destaque=destaque,
                 ),
-                key="bol-tdo",
-            )
-        _grafico_boletim(
-            "Contatos examinados",
-            "Gráfico 6 do Boletim: contatos examinados sobre os identificados, dos "
-            "casos novos pulmonares com confirmação laboratorial. Região com poucos "
-            "casos oscila muito de um ano para o outro.",
-            grafico_boletim.linhas_por_regiao(
-                _boletim("contatos_examinados"), rotulo="% examinados", maximo=100,
-                destaque=destaque,
-            ),
-            key="bol-contatos",
-        )
-
-    with aba_perfil:
-        col_a, col_b = st.columns(2, gap="medium")
-        with col_a:
-            _grafico_boletim(
-                "Sexo", "Tabela 2 do Boletim: proporção de casos novos por sexo.",
-                grafico_boletim.empilhado_100(
-                    _boletim("sexo"), x="ano", nome_x="Ano de diagnóstico",
-                    cores={"Masculino": "#3F4E9E", "Feminino": "#C0663C", "Ign/Branco": "#C3C7CE"},
-                    valores=True,
-                ),
-                key="bol-sexo",
-            )
-        with col_b:
-            _grafico_boletim(
-                "Faixa etária",
-                "Tabela 4 do Boletim: proporção de casos novos por faixa etária.",
-                grafico_boletim.empilhado_100(
-                    _boletim("faixa_etaria"), x="ano", nome_x="Ano de diagnóstico",
-                    cor="#3891C0", valores=True,
-                ),
-                key="bol-faixa",
-            )
-        col_c, col_d = st.columns(2, gap="medium")
-        with col_c:
-            _grafico_boletim(
-                "Raça/cor",
-                "Gráfico 4 do Boletim: proporção de casos novos segundo raça/cor.",
-                grafico_boletim.empilhado_100(
-                    _boletim("raca_cor"), x="ano", nome_x="Ano de diagnóstico",
-                    cor="#6C5CA8", valores=True,
-                ),
-                key="bol-raca",
-            )
-        with col_d:
-            _grafico_boletim(
-                "Escolaridade",
-                "Gráfico 5 do Boletim: proporção de casos novos segundo escolaridade. "
-                "Mais da metade é ignorada ou em branco em todo o período — limita o "
-                "que se pode dizer dos determinantes sociais.",
-                grafico_boletim.empilhado_100(
-                    _boletim("escolaridade"), x="ano", nome_x="Ano de diagnóstico",
-                    cor="#5A9E2E",
-                ),
-                key="bol-escolaridade",
+                key="bol-contatos",
             )
 
-    with aba_desf:
-        anos_bol = boletim.anos()
-        primeiro, ultimo = anos_bol[0], anos_bol[-1]
-        col_p, col_u = st.columns(2, gap="medium")
-        for coluna_, ano_ in ((col_p, primeiro), (col_u, ultimo)):
-            with coluna_:
+    if bol["Perfil"].open is not False:
+        with bol["Perfil"]:
+            col_a, col_b = st.columns(2, gap="medium")
+            with col_a:
                 _grafico_boletim(
-                    f"Situação de encerramento — {ano_}",
-                    "Gráfico 7 do Boletim: situação de encerramento dos casos novos "
-                    "pulmonares com confirmação laboratorial, por Região de Saúde. "
-                    "Casos que ainda não encerraram entram como Ign/Branco, então o "
-                    "ano mais recente subestima a cura. Metas do Ministério: 85% de "
-                    "cura e 5% ou menos de abandono.",
+                    "Sexo", "Tabela 2 do Boletim: proporção de casos novos por sexo.",
                     grafico_boletim.empilhado_100(
-                        _boletim("desfecho_por_regiao", ano_), x="serie",
-                        cores=grafico_boletim.COR_DESFECHO,
-                        rotulos_x={s: (boletim.rotulo(s) if s != boletim.DF else "DF")
-                                   for s in [*boletim.REGIOES, boletim.DF]},
-                        inclinar=True, valores=True,
+                        _boletim("sexo"), x="ano", nome_x="Ano de diagnóstico",
+                        cores={"Masculino": "#3F4E9E", "Feminino": "#C0663C", "Ign/Branco": "#C3C7CE"},
+                        valores=True,
                     ),
-                    key=f"bol-desfecho-{ano_}", altura=ALTURA_BOLETIM + 30,
+                    key="bol-sexo",
+                )
+            with col_b:
+                _grafico_boletim(
+                    "Faixa etária",
+                    "Tabela 4 do Boletim: proporção de casos novos por faixa etária.",
+                    grafico_boletim.empilhado_100(
+                        _boletim("faixa_etaria"), x="ano", nome_x="Ano de diagnóstico",
+                        cor="#3891C0", valores=True,
+                    ),
+                    key="bol-faixa",
+                )
+            col_c, col_d = st.columns(2, gap="medium")
+            with col_c:
+                _grafico_boletim(
+                    "Raça/cor",
+                    "Gráfico 4 do Boletim: proporção de casos novos segundo raça/cor.",
+                    grafico_boletim.empilhado_100(
+                        _boletim("raca_cor"), x="ano", nome_x="Ano de diagnóstico",
+                        cor="#6C5CA8", valores=True,
+                    ),
+                    key="bol-raca",
+                )
+            with col_d:
+                _grafico_boletim(
+                    "Escolaridade",
+                    "Gráfico 5 do Boletim: proporção de casos novos segundo escolaridade. "
+                    "Mais da metade é ignorada ou em branco em todo o período — limita o "
+                    "que se pode dizer dos determinantes sociais.",
+                    grafico_boletim.empilhado_100(
+                        _boletim("escolaridade"), x="ano", nome_x="Ano de diagnóstico",
+                        cor="#5A9E2E",
+                    ),
+                    key="bol-escolaridade",
                 )
 
-    with aba_hiv:
-        col_h, col_r = st.columns(2, gap="medium")
-        with col_h:
-            _grafico_boletim(
-                "Testagem para HIV e positividade",
-                "Gráfico 8 do Boletim: proporção de casos novos que fizeram o teste "
-                "de HIV e proporção com resultado positivo — as duas sobre todos os "
-                "casos novos do ano.",
-                grafico_boletim.colunas_agrupadas(
-                    _boletim("hiv_testagem"),
-                    cores={"Realizou": "#3891C0", "Positivo": "#BE185D"},
-                ),
-                key="bol-hiv",
-            )
-        with col_r:
-            _grafico_boletim(
-                "Coinfecção TB-HIV por região",
-                "Tabela 6 do Boletim: proporção de casos novos com HIV positivo, por "
-                "Região de Saúde.",
-                grafico_boletim.linhas_por_regiao(
-                    _boletim("hiv_por_regiao"), rotulo="% com HIV positivo", destaque=destaque,
-                ),
-                key="bol-hiv-regiao",
-            )
+    if bol["Desfecho"].open is not False:
+        with bol["Desfecho"]:
+            anos_bol = boletim.anos()
+            primeiro, ultimo = anos_bol[0], anos_bol[-1]
+            col_p, col_u = st.columns(2, gap="medium")
+            for coluna_, ano_ in ((col_p, primeiro), (col_u, ultimo)):
+                with coluna_:
+                    _grafico_boletim(
+                        f"Situação de encerramento — {ano_}",
+                        "Gráfico 7 do Boletim: situação de encerramento dos casos novos "
+                        "pulmonares com confirmação laboratorial, por Região de Saúde. "
+                        "Casos que ainda não encerraram entram como Ign/Branco, então o "
+                        "ano mais recente subestima a cura. Metas do Ministério: 85% de "
+                        "cura e 5% ou menos de abandono.",
+                        grafico_boletim.empilhado_100(
+                            _boletim("desfecho_por_regiao", ano_), x="serie",
+                            cores=grafico_boletim.COR_DESFECHO,
+                            rotulos_x={s: (boletim.rotulo(s) if s != boletim.DF else "DF")
+                                       for s in [*boletim.REGIOES, boletim.DF]},
+                            inclinar=True, valores=True,
+                        ),
+                        key=f"bol-desfecho-{ano_}", altura=ALTURA_BOLETIM + 30,
+                    )
 
-    with aba_vuln:
-        col_ppl, col_psr = st.columns(2, gap="medium")
-        with col_ppl:
-            _grafico_boletim(
-                "Pessoas privadas de liberdade",
-                "Gráfico 11 do Boletim: proporção de casos novos em pessoas privadas "
-                "de liberdade. A Região Leste abriga o Complexo Penitenciário da "
-                "Papuda. O coeficiente de incidência na população prisional "
-                "(Gráfico 10) não é calculado: falta o denominador, as estimativas "
-                "da Secretaria Nacional de Políticas Penais.",
-                grafico_boletim.linhas_por_regiao(
-                    _boletim("privados_de_liberdade"), rotulo="% dos casos novos",
-                    destaque=destaque,
-                ),
-                key="bol-ppl",
-            )
-        with col_psr:
-            _grafico_boletim(
-                "Pessoas em situação de rua",
-                "Gráfico 12 do Boletim: proporção de casos novos em pessoas em "
-                "situação de rua. Variações podem refletir o registro da condição "
-                "no SINAN, e não só a transmissão.",
-                grafico_boletim.linhas_por_regiao(
-                    _boletim("situacao_de_rua"), rotulo="% dos casos novos",
-                    destaque=destaque,
-                ),
-                key="bol-psr",
-            )
+    if bol["Coinfecção TB-HIV"].open is not False:
+        with bol["Coinfecção TB-HIV"]:
+            col_h, col_r = st.columns(2, gap="medium")
+            with col_h:
+                _grafico_boletim(
+                    "Testagem para HIV e positividade",
+                    "Gráfico 8 do Boletim: proporção de casos novos que fizeram o teste "
+                    "de HIV e proporção com resultado positivo — as duas sobre todos os "
+                    "casos novos do ano.",
+                    grafico_boletim.colunas_agrupadas(
+                        _boletim("hiv_testagem"),
+                        cores={"Realizou": "#3891C0", "Positivo": "#BE185D"},
+                    ),
+                    key="bol-hiv",
+                )
+            with col_r:
+                _grafico_boletim(
+                    "Coinfecção TB-HIV por região",
+                    "Tabela 6 do Boletim: proporção de casos novos com HIV positivo, por "
+                    "Região de Saúde.",
+                    grafico_boletim.linhas_por_regiao(
+                        _boletim("hiv_por_regiao"), rotulo="% com HIV positivo", destaque=destaque,
+                    ),
+                    key="bol-hiv-regiao",
+                )
+
+    if bol["Populações vulneráveis"].open is not False:
+        with bol["Populações vulneráveis"]:
+            col_ppl, col_psr = st.columns(2, gap="medium")
+            with col_ppl:
+                _grafico_boletim(
+                    "Pessoas privadas de liberdade",
+                    "Gráfico 11 do Boletim: proporção de casos novos em pessoas privadas "
+                    "de liberdade. A Região Leste abriga o Complexo Penitenciário da "
+                    "Papuda. O coeficiente de incidência na população prisional "
+                    "(Gráfico 10) não é calculado: falta o denominador, as estimativas "
+                    "da Secretaria Nacional de Políticas Penais.",
+                    grafico_boletim.linhas_por_regiao(
+                        _boletim("privados_de_liberdade"), rotulo="% dos casos novos",
+                        destaque=destaque,
+                    ),
+                    key="bol-ppl",
+                )
+            with col_psr:
+                _grafico_boletim(
+                    "Pessoas em situação de rua",
+                    "Gráfico 12 do Boletim: proporção de casos novos em pessoas em "
+                    "situação de rua. Variações podem refletir o registro da condição "
+                    "no SINAN, e não só a transmissão.",
+                    grafico_boletim.linhas_por_regiao(
+                        _boletim("situacao_de_rua"), rotulo="% dos casos novos",
+                        destaque=destaque,
+                    ),
+                    key="bol-psr",
+                )
 
     st.caption(
         "Fonte: SINAN, extração por região do banco `cenarios_ai`. Referência: "
@@ -1001,6 +1324,7 @@ def _desenhar_topico(variavel: str, rotulo: str, altura: int) -> None:
             rotulo=rotulo,
             cor=pack.cor("casos"),
             largura_rotulo=LARGURA_ROTULO_TOPICO,
+            rotulos_valor=True,
             recado_vazio=recado,
         ),
         altura=altura,

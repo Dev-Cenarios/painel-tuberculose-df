@@ -359,7 +359,7 @@ def test_o_numero_dentro_da_barra_e_legivel_sobre_qualquer_cor() -> None:
     que for mais legível, e esta conferência cobre toda cor do pack — o
     navegador não alcança o canvas do ECharts.
     """
-    grafico_componente = pytest.importorskip("src.grafico_componente")
+    grafico_componente = pytest.importorskip("cenarios_core.grafico_componente")
     from src.doencas import tuberculose as pack
     from src.theme import cores
 

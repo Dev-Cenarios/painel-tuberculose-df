@@ -95,7 +95,7 @@ ANO_MAX_DF = 2024
 #: exclui 2026.
 ANO_MAX_OBITO_DF = 2025
 
-#: Malha geográfica: **por Região Administrativa**, decidida em
+#: Malha geográfica: **por Região Administrativa**, decisão da equipe em
 #: 11/set/2026. O SINAN nacional (`silver.tuberculose`, usado nos KPIs de
 #: DF inteiro) não desce a RA — mas `dados_geolink."DF_geo_TB"` (banco
 #: `cenarios_ai`, dado nominal) sim, via a coluna `Regiao_adm`.

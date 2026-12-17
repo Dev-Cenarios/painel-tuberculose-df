@@ -3,7 +3,7 @@
 #   PORTA          porta exposta no host          (padrão 8501)
 #   BASE_URL_PATH  subcaminho da URL, sem barras  (padrão vazio = raiz)
 #
-# Nesta VM (wrdocker2), o padrão de fato usado é:
+# No servidor do projeto, o padrão usado é:
 #     PORTA=8509 BASE_URL_PATH=cenarios/dftb docker compose up -d
 #     -> http://host:8509/cenarios/dftb/
 #
@@ -15,7 +15,7 @@ services:
     container_name: dashboard-tb-df
     restart: unless-stopped
     ports:
-      - "127.0.0.1:${PORTA:-8501}:8501"
+      - "${PORTA:-8501}:8501"
     environment:
       - BASE_URL_PATH=${BASE_URL_PATH:-}
     deploy:

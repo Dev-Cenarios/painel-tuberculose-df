@@ -198,30 +198,6 @@ def test_o_tooltip_lista_as_outras_metricas(duas_ras) -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_scripts_dos_componentes_levam_a_versao_no_nome() -> None:
-    """O Streamlit serve `.js` com `Cache-Control: public` e só o `index.html`
-    com `no-cache`. Sem o `?v=<hash>` no `src`, quem já abriu o painel uma vez
-    continua com o JavaScript antigo. O hash tem de ser o do arquivo atual;
-    mudou o JS, muda o carimbo (`scripts/versionar_js.py`).
-
-    O hash é de bytes com quebra de linha LF — o mesmo cálculo do script —,
-    porque o checkout no Windows vem em CRLF e o Docker em Linux, não.
-    """
-    import hashlib
-    import re
-
-    from src import grafico_componente
-
-    for pasta in (mapa_componente.DIRETORIO, grafico_componente.DIRETORIO):
-        html = (pasta / "index.html").read_text(encoding="utf-8")
-        scripts = re.findall(r'<script src="([^"?]+)\?v=([0-9a-f]{8})"></script>', html)
-        assert scripts, f"{pasta.name}: script sem ?v="
-        for nome, versao in scripts:
-            conteudo = (pasta / nome).read_bytes().replace(b"\r\n", b"\n")
-            esperado = hashlib.sha1(conteudo).hexdigest()[:8]
-            assert versao == esperado, f"{pasta.name}/{nome}: carimbo {versao} != {esperado} — rode scripts/versionar_js.py"
-
-
 def test_o_css_do_tooltip_mira_a_classe_que_o_deck_cria() -> None:
     """O deck nomeia o balão `deck-tooltip`, não `tooltip`. CSS que não casa
     não dá erro, só não faz nada — por isso o teste é sobre o nome da classe."""

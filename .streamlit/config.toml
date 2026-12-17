@@ -1,4 +1,5 @@
-# Tema — mesma base do hansepe. primaryColor acompanha CORES["casos"] do pack
+# Abre claro (scripts/tema_padrao_claro.py); o escuro é pelo botão sol/lua.
+# primaryColor acompanha CORES["casos"] do pack
 # de tuberculose (src/doencas/tuberculose.py) nos dois temas.
 [theme]
 base = "light"

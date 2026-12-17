@@ -54,7 +54,7 @@ def main() -> None:
     if not banco.configurado():
         raise SystemExit(
             "Credenciais ausentes. Copie .env.exemplo para .env e preencha "
-            "CENARIOS_HOST/CENARIOS_USER/CENARIOS_PASSWORD (ou reaproveite o .env de paineis/sinan)."
+            "CENARIOS_USER/CENARIOS_PASSWORD (ou reaproveite o .env de paineis/sinan)."
         )
 
     df = extrair()

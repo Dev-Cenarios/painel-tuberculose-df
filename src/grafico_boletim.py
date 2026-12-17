@@ -25,7 +25,7 @@ import unicodedata
 import pandas as pd
 
 from .data import boletim
-from .grafico_componente import (
+from cenarios_core.grafico_componente import (
     _COR_EIXO,
     _FONTE_PX,
     _base,

@@ -131,7 +131,7 @@ def test_toda_variavel_oferecida_existe_no_microdado() -> None:
 
 
 def test_altura_do_grafico_cresce_com_as_categorias() -> None:
-    from src import grafico_componente
+    from cenarios_core import grafico_componente
 
     alturas = [grafico_componente.altura_composicao(n) for n in (3, 4, 5, 11)]
     assert alturas == sorted(alturas)

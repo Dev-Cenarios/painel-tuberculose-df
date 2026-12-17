@@ -35,7 +35,7 @@ mais confiável que o rótulo. Ver `tests/paridade/excecoes.md`.
    (`escopo.chave_ra`, a mesma normalização que a geometria usa) e
    `Regiao_sau1` vira `regiao_saude`, mapeado por
    `config.RA_PARA_REGIAO_SAUDE` — não é o texto bruto do banco, porque
-   RIACHO FUNDO e SCIA vêm como "Ignorado" ali e a decisão foi
+   RIACHO FUNDO e SCIA vêm como "Ignorado" ali e a decisão da equipe foi
    deixá-las de fora de qualquer Região de Saúde (ver `config.py`).
 2. **Decodificação de código SINAN.** As colunas clínicas chegam como
    inteiro (`FORMA=1`, `HIV=2`...); `sinan_dict` (parquet local de
@@ -47,8 +47,8 @@ mais confiável que o rótulo. Ver `tests/paridade/excecoes.md`.
    `SEM_DICIONARIO` abaixo) ficam de fora desta extração, e não com código
    bruto disfarçado de rótulo. **Exceção: `SITUA_ENCE`.** O `valor_lbl` do
    `sinan_dict` para esse campo é reagrupado (Favorável/Desfavorável/Não
-   avaliado) — a mesma armadilha que o `docs/desenvolvimento.md` do
-   painel nacional (sinan) documenta na regra 5. Aqui ele é decodificado à parte, com o domínio
+   avaliado) — a mesma armadilha que o guia de desenvolvimento do painel SINAN
+   documenta na regra 5. Aqui ele é decodificado à parte, com o domínio
    oficial do SINAN (`SITUA_ENCE` no módulo), não pelo dicionário.
 
 **Filtro por residência, não por notificação — bug encontrado e corrigido em
@@ -151,8 +151,8 @@ DECODIFICAR = {
 #: `sinan_dict.valor_lbl` reagrupa este campo em "Favorável"/"Desfavorável"/
 #: "Não avaliado" (conferido em 11/set/2026: código 1 e código 9, Cura e
 #: Abandono primário, os dois viram categorias diferentes de qualquer
-#: encerramento clínico específico). É a mesma armadilha que o
-#: `docs/desenvolvimento.md` do sinan documenta na regra 5 ("nunca por `valor_lbl`" para
+#: encerramento clínico específico). É a mesma armadilha que o guia de desenvolvimento
+#: do painel SINAN documenta na regra 5 ("nunca por `valor_lbl`" para
 #: `SITUA_ENCE`) — usar o dicionário aqui daria `cura_pct`/`abandono_pct`
 #: calculados sobre a categoria errada, sem erro nenhum aparecer.
 #:
@@ -420,7 +420,7 @@ def main() -> None:
     if not banco.configurado():
         raise SystemExit(
             "Credenciais ausentes. Copie .env.exemplo para .env e preencha "
-            "CENARIOS_HOST/CENARIOS_USER/CENARIOS_PASSWORD."
+            "CENARIOS_USER/CENARIOS_PASSWORD."
         )
     if not SINAN_DICT.parents[1].is_dir():
         raise SystemExit(
